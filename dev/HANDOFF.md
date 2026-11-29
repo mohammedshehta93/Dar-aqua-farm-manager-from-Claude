@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-11-29 AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -154,6 +154,14 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   DONE (owner, 2026-11-26): SQL run, Worker + 3 secrets + cron set, notifications arrive with their text. daPushEnable names the failing step in the
   toast ([permission|service|subscribe|save]; "table not set up" for 42P01 / 404) and keeps window._daPushErr. Worker URL assumed
   farm-push.mohammedshehta86.workers.dev (change DA_PUSH_URL if different).
+- COMPARE → TAKE AQUAMANAGER'S NUMBERS (owner 2026-11-29; module `aqm_cmp_apply.js` + daCmpFile keeps the workbook
+  (window._cmp.wb) and daCmpCard shows the box #cmp-apply when not all match; test `e2e_cmpapply`). Site Overview →
+  "⚖️ قارن بالأكوامانجر" → "📥 خد أرقام الأكوامانجر": the SAME import (daParseAquaManager → daRunImport incl. the
+  aqm_replace emptying) limited to tanks with a difference + only in AquaManager (open.date = the file's date) and tanks
+  only in the tool → emptied (adjustment the day before). Matching tanks untouched. Farm ticks .cmp-farm: farms in the
+  file, ticked except a nursery / hatchery by name (daCmpIsNursery: nurs|hatch|مفرخ|حضان|تفريخ in daSites name or the farms
+  registry); farms not in the file never touched (listed). Refused (alert) unless the page date = the file's date.
+  Admin / whoever can open farm-setup only. Afterwards the comparison runs again on the same file.
 - AQUAMANAGER RESTOCK (owner 2026-11-29: "imported today's file, the new tanks don't show"; core daSimulateUnit,
   test `e2e_aqmrestock` on synthetic AquaManager files — 5/8 fail on the old code). daSimulateUnit flagged records dated
   before a tank's AquaManager balance ("pre|… اللي قبله محسوب في الرصيد") but STILL applied them, while daUnitCycles
@@ -685,7 +693,7 @@ pip install playwright --break-system-packages && python -m playwright install c
 mkdir -p /tmp/jstools && cd /tmp/jstools && npm install acorn xlsx@0.18.5
 APP_ROOT=<folder containing index.html> python3 dev/tests/e2e_auth.py      # each suite prints "N/N passed"
 ```
-73 e2e suites (+10 needing files in uploads: 2510.xls ×6, the FH1 photo for e2e_paper, 2.xls for e2e_aqx, 588.xls for e2e_aqw and `pip install xlrd`), ~545 checks. Run in batches (<300 s per command). `e2e_aqm, e2e_edit, e2e_loops, e2e_ras3, e2e_week, e2e_backdate` need the owner's AquaManager
+74 e2e suites (+10 needing files in uploads: 2510.xls ×6, the FH1 photo for e2e_paper, 2.xls for e2e_aqx, 588.xls for e2e_aqw and `pip install xlrd`), ~545 checks. Run in batches (<300 s per command). `e2e_aqm, e2e_edit, e2e_loops, e2e_ras3, e2e_week, e2e_backdate` need the owner's AquaManager
 export at `/mnt/user-data/uploads/2510.xls` (not in the repo — farm data). Every suite also reports app-side errors (must be 0; `e2e_push` shows exactly 1 on purpose: the mocked missing table push_subs).
 Container setup that worked (2026-11-26): Chromium is already in /opt/pw-browsers → `export PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`; `pip install playwright xlrd --break-system-packages`; acorn/xlsx in /tmp/jstools and `NODE_PATH=/tmp/jstools/node_modules` for `update_functions.js`; `curl -L -o /tmp/mnist.pkl.gz` the mnist URL above for the OCR suites. Do NOT run 6+ suites in parallel (e2e_sync Y11 'Failed to fetch' under load; 13/13 alone). e2e_tanklayout sometimes stops at the F4 arrange click only at the end of a FULL 3-at-a-time run (2 of 4 full runs); alone, under heavy load and in a partial runner it passes 16/16, state checked correct — a timing flake, not a bug.
 

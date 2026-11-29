@@ -26,7 +26,7 @@ async function daCmpFile(file){
     var u = daNormUnit(nm); if(farmFilter && farmFilter !== 'all' && u.indexOf(farmFilter + '.') !== 0) continue;
     if((num(row, 'fish') || 0) <= 0) continue;
     A[u] = {fish:num(row, 'fish'), wt:num(row, 'wt'), bio:num(row, 'bio'), dead:num(row, 'mort'), feed:num(row, 'feed'), fcr:num(row, 'fcr')}; }
-  window._cmp = {date:(window._ov || {}).date || daToday(), file:file.name, A:A}; daCmpRun(true);
+  window._cmp = {date:(window._ov || {}).date || daToday(), file:file.name, A:A, wb:wb}; daCmpRun(true);
 }
 function daCmpRun(log){
   var C = window._cmp; if(!C) return; var A = C.A, T = {}; daOverviewRows(C.date, farmFilter).forEach(function(r){ T[r.unit] = r; });
@@ -54,6 +54,7 @@ function daCmpCard(){
     h += '<div class="card-title">⚖️ المقارنة مع الأكوامانجر — يوم ' + C.date + ' <span style="font-size:11px;color:var(--muted)">(' + daEsc(C.file) + ')</span> <button onclick="window._cmp=null;show(&quot;site-overview&quot;,true)" style="border:0;background:none;cursor:pointer;color:var(--muted)">✕</button></div>'
       + '<div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin-bottom:8px">' + [['✅ متطابق', C.same, 'var(--green)'], ['⚠️ فيه فرق', C.diff, 'var(--amber)'], ['في الأكوامانجر بس', C.onlyA.length, 'var(--red)'], ['في الأداة بس', C.onlyT.length, 'var(--red)']].map(function(x){ return '<span style="padding:5px 10px;border-radius:8px;background:#f8fafc"><b style="color:' + (x[1] ? x[2] : 'var(--muted)') + '">' + x[1] + '</b> ' + x[0] + '</span>'; }).join('') + '</div>';
     if(ok) h += '<div style="color:var(--green);font-weight:700">كل التانكات متطابقة في اليوم ده 👌</div>';
+    else if(typeof daCmpApplyBox === 'function') h += daCmpApplyBox(C);
     if(C.onlyA.length) h += '<div style="font-size:12px;margin:4px 0"><b>فيها سمك في الأكوامانجر ومش في الأداة:</b> ' + C.onlyA.map(daEsc).join('، ') + ' <span style="color:var(--muted)">— غالباً تخزين أو نقل مش متسجل</span></div>';
     if(C.onlyT.length) h += '<div style="font-size:12px;margin:4px 0"><b>فيها سمك في الأداة ومش في الأكوامانجر:</b> ' + C.onlyT.map(daEsc).join('، ') + ' <span style="color:var(--muted)">— غالباً حصاد أو نقل مش متسجل</span></div>';
     if(C.res.length) h += '<div style="overflow-x:auto;max-height:40vh;margin-top:6px" dir="ltr"><table id="cmp-t" style="border-collapse:collapse;font-size:12px;width:100%"><tr style="background:#f1f5f9">' + ['Unit', 'Column', 'AquaManager', 'This tool', 'Difference', ''].map(function(x){ return '<th style="padding:5px 8px;text-align:left">' + x + '</th>'; }).join('') + '</tr>'
