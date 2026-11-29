@@ -162,6 +162,10 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   file, ticked except a nursery / hatchery by name (daCmpIsNursery: nurs|hatch|مفرخ|حضان|تفريخ in daSites name or the farms
   registry); farms not in the file never touched (listed). Refused (alert) unless the page date = the file's date.
   Admin / whoever can open farm-setup only. Afterwards the comparison runs again on the same file.
+  Emptying is done by daCmpApply itself (p.emptied = [] for the import step): adjustment on the day before, count = the
+  fish at the file's day → exactly 0, also small leftovers (owner 2026-11-29 saw F2.S02T12 = 4, F2.S03T02 = 1: transfers
+  recorded with a count not matching AquaManager, hidden before by the double subtraction); a new id when an older
+  'adj-aqm-<unit>-<day>' exists (the import's step skipped it → the tank kept its leftover; C12).
 - AQUAMANAGER RESTOCK (owner 2026-11-29: "imported today's file, the new tanks don't show"; core daSimulateUnit,
   test `e2e_aqmrestock` on synthetic AquaManager files — 5/8 fail on the old code). daSimulateUnit flagged records dated
   before a tank's AquaManager balance ("pre|… اللي قبله محسوب في الرصيد") but STILL applied them, while daUnitCycles

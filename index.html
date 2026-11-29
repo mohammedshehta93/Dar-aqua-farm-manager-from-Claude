@@ -17735,15 +17735,20 @@ async function daCmpApply(){
   p.units = (p.units || []).filter(function(u){ return sel[u.farm] && want[u.unit]; });
   p.units.forEach(function(u){ if(u.open){ if(u.startDate === u.open.date) u.startDate = day; u.open.date = day; } });
   p.tx = [];
-  p.emptied = (C.onlyT || []).filter(function(u){ return sel[u.split('.')[0]]; })
+  var em = (C.onlyT || []).filter(function(u){ return sel[u.split('.')[0]]; })
     .map(function(u){ return {unit:u, fish:(daStateAt(u, day) || {}).fish || 0, date:day}; }).filter(function(e){ return e.fish > 0; });
-  if(!p.units.length && !p.emptied.length){ toast('مفيش حاجة تتغير في المزارع دي'); return; }
+  p.emptied = [];   // emptied below, to exactly 0 — even small leftovers, even if an older "empty" of that day exists
+  if(!p.units.length && !em.length){ toast('مفيش حاجة تتغير في المزارع دي'); return; }
   var nu = p.units.filter(function(u){ return !daRawUnit(u.unit); }).length;
   if(!confirm('هتاخد أرقام الأكوامانجر من يوم ' + day + ':\n• ' + (p.units.length - nu) + ' تانك فيها فرق' + (nu ? '\n• ' + nu + ' تانك جديد' : '')
-    + (p.emptied.length ? '\n• ' + p.emptied.length + ' تانك هتتسجل فاضية' : '') + '\nالمزارع: ' + Object.keys(sel).sort().join('، ') + ' — الباقي مش هيتلمس. تكمل؟')) return;
+    + (em.length ? '\n• ' + em.length + ' تانك هتتسجل فاضية' : '') + '\nالمزارع: ' + Object.keys(sel).sort().join('، ') + ' — الباقي مش هيتلمس. تكمل؟')) return;
   var keep = {date:C.date, file:C.file, A:C.A, wb:C.wb};
   window._impParsed = p;
   await daRunImport();
+  var d = daAddDays(day, -1);   // the file is the start of its day: emptied during the day before
+  em.forEach(function(e){ var n = (daStateAt(e.unit, day) || {}).fish || 0; if(n <= 0) return;
+    var id = 'adj-aqm-' + e.unit + '-' + d; if(getTX().some(function(t){ return t.id === id; })) id += '-' + Date.now().toString(36);
+    addTX({id:id, type:'adjustment', unit:e.unit, date:d, count:n, reason:'مش في ملف الأكوامانجر — اتسجل فاضي', source:'aqm-import', _skipValidation:true}); });
   window._cmp = keep; daCmpRun(true);
 }
 
