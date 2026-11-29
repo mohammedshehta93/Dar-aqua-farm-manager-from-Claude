@@ -10923,6 +10923,7 @@ function daSimulateUnit(unit, list){
   Object.keys(byDate).sort().forEach(function(d){
     var ev = byDate[d];
     if(base && d && d < base) ev.forEach(function(t){ if(t.type !== 'water_quality') probs.push({key:'pre|' + t.id, t:t, msg: DA_TYPE_SHORT[t.type] + ' يوم ' + d + ' قبل ' + (raw.open ? 'تاريخ الرصيد الافتتاحي (' + base + ') — اللي قبله محسوب في الرصيد' : 'تاريخ تخزين الوحدة (' + base + ')')}); });
+    if(raw.open && base && d && d < base) return;   // AquaManager balance: what is before its date is inside it (daUnitCycles skips it too) — an old "empty" from an earlier import must not zero a restocked tank (2026-11-29)
     ev.forEach(function(t){ if(t.type === 'stocking' || t.type === 'transfer_in'){
       var n = parseInt(t.fishNo) || 0, w = parseFloat(t.avgWt) || wt;
       if(fish + n > 0) wt = (fish * wt + n * w) / (fish + n);
@@ -16332,16 +16333,16 @@ async function daAqmShiftOpen(from, to){
 function daAqmOpenCard(){
   var I = daAqmImports(), ds = Object.keys(I).sort().reverse(); if(!ds.length) return '';
   var d = ds[0], inp = 'padding:6px 9px;border:1.5px solid var(--line);border-radius:7px;font:inherit;font-size:13px';
-  return '<div class="card" id="aqo-card" style="margin-bottom:14px"><div class="card-title">📥 رصيد الأكوامانجر</div>'
-    + '<div style="font-size:13px;line-height:1.9">آخر استيراد: أرقام <b>' + I[d].length + ' تانك</b> محسوبة لحد أول يوم <b>' + d + '</b> — أي حاجة قبله الأداة بتعتبرها جوه الرصيد.</div>'
-    + '<div style="font-size:12px;color:var(--muted);margin:4px 0 8px">لو فيه أيام قبله <b>ما اتسجلتش في الأكوامانجر</b> وقت ما صدّرت الملف (زي علف امبارح)، رجّع التاريخ لأول يوم منهم عشان تقدر تسجلها هنا.</div>'
-    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>الأرقام دي لحد أول يوم</span><input type="date" id="aqo-date" data-nodirty="1" value="' + daAddDays(d, -1) + '" max="' + daAddDays(d, -1) + '" style="' + inp + '"/>'
-    + '<button id="aqo-go" class="savebtn" style="width:auto;padding:8px 16px" onclick="daAqoApply(&quot;' + d + '&quot;)">↩️ غيّر تاريخ الرصيد</button></div></div>';
+  return '<div class="card" id="aqo-card" style="margin-bottom:14px"><div class="card-title">📥 آخر ملف أكوامانجر</div>'
+    + '<div style="font-size:13px;line-height:1.9"><b>' + I[d].length + ' تانك</b> — الأداة بتبدأ تحسب من يوم <b>' + d + '</b>. الأيام اللي قبله موجودة في أرقام الأكوامانجر.</div>'
+    + '<div style="font-size:12px;color:var(--muted);margin:4px 0 8px">نزّلت الملف قبل ما تسجّل كل الأيام في الأكوامانجر (زي علف امبارح)؟ اختار أول يوم ناقص، والأداة تبدأ منه عشان تقدر تسجّله هنا.</div>'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>ابدأ الحساب من يوم</span><input type="date" id="aqo-date" data-nodirty="1" value="' + daAddDays(d, -1) + '" max="' + daAddDays(d, -1) + '" style="' + inp + '"/>'
+    + '<button id="aqo-go" class="savebtn" style="width:auto;padding:8px 16px" onclick="daAqoApply(&quot;' + d + '&quot;)">↩️ ابدأ من اليوم ده</button></div></div>';
 }
 async function daAqoApply(from){
   var to = daVal('aqo-date'); if(!to || to >= from){ toast('⚠️ اختار يوم قبل ' + from); return; }
-  if(!confirm('أرقام الأكوامانجر هتتحسب لحد أول يوم ' + to + ' بدل ' + from + '.\nاستخدمها بس لو الأيام من ' + to + ' لـ ' + daAddDays(from, -1) + ' مش متسجلة في الأكوامانجر وقت ما صدّرت الملف — غير كده هتتحسب مرتين. تكمل؟')) return;
-  var n = await daAqmShiftOpen(from, to); toast('✅ ' + n + ' تانك — الرصيد بقى من أول يوم ' + to + '، وتقدر تسجل الأيام دي'); show('farm-setup', true);
+  if(!confirm('الأداة هتبدأ تحسب من يوم ' + to + ' بدل ' + from + '.\nاعمل كده بس لو الأيام من ' + to + ' لـ ' + daAddDays(from, -1) + ' مش متسجلة في الأكوامانجر، وإلا هتتحسب مرتين. تكمل؟')) return;
+  var n = await daAqmShiftOpen(from, to); toast('✅ ' + n + ' تانك — الحساب بقى من يوم ' + to + '، وتقدر تسجّل الأيام دي'); show('farm-setup', true);
 }
 if(!window._daAqoWrapped){
   window._daAqoWrapped = true;
@@ -16360,8 +16361,8 @@ if(!window._daAqoWrapped){
     return rows.map(function(r){ var u = daRawUnit(r.unit); return u && u.open && u.startDate && date < u.startDate && r.fish ? Object.assign({}, r, {fish:0}) : r; }); };
   var _prevPreAqo = daShowAqmPreview;   // the import preview asks for the date the numbers stand at
   daShowAqmPreview = function(p){ var r = _prevPreAqo.apply(this, arguments), od = p && p.stats && p.stats.openDate, el = document.getElementById('imp-preview'), go = el && el.querySelector('#imp-go');
-    if(od && go && !document.getElementById('imp-opendate')) go.insertAdjacentHTML('beforebegin', '<div style="margin:10px 0;padding:10px 12px;border-radius:10px;background:#eff6ff;font-size:13px"><b>📅 الأرقام دي لحد أول يوم</b> <input type="date" id="imp-opendate" data-nodirty="1" value="' + od + '" max="' + od + '" style="padding:5px 8px;border:1.5px solid var(--line);border-radius:7px;font:inherit"/>'
-      + '<div style="font-size:11px;color:var(--muted);margin-top:4px">سيبه تاريخ الملف لو كل الأيام اللي قبله متسجلة في الأكوامانجر. لو فيه أيام لسه مش متسجلة فيه (زي علف امبارح) اختار أول يوم منهم — عشان تتسجل في الأداة.</div></div>');
+    if(od && go && !document.getElementById('imp-opendate')) go.insertAdjacentHTML('beforebegin', '<div style="margin:10px 0;padding:10px 12px;border-radius:10px;background:#eff6ff;font-size:13px"><b>📅 الأداة تبدأ تحسب من يوم</b> <input type="date" id="imp-opendate" data-nodirty="1" value="' + od + '" max="' + od + '" style="padding:5px 8px;border:1.5px solid var(--line);border-radius:7px;font:inherit"/>'
+      + '<div style="font-size:11px;color:var(--muted);margin-top:4px">سيبه زي ما هو. غيّره بس لو فيه أيام قبل كده لسه ما اتسجلتش في الأكوامانجر (زي علف امبارح): اختار أول يوم منهم.</div></div>');
     return r; };
   var _runPreAqo = daRunImport;
   daRunImport = async function(){
