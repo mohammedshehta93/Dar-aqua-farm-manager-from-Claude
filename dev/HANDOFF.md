@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -154,6 +154,24 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   DONE (owner, 2026-11-26): SQL run, Worker + 3 secrets + cron set, notifications arrive with their text. daPushEnable names the failing step in the
   toast ([permission|service|subscribe|save]; "table not set up" for 42P01 / 404) and keeps window._daPushErr. Worker URL assumed
   farm-push.mohammedshehta86.workers.dev (change DA_PUSH_URL if different).
+- FARM DOCTOR (owner 2026-12-02 chose fixed rules, no AI service; module `farm_doctor.js`, test `e2e_doctor` — chemistry vs
+  Python, rules, records, page). View 'doctor' (🩺, first item of the المستشار group, owner 2026-12-02: admin, engineer and
+  manager ONLY — never workers, even with view_dashboard: canAccessView wrapper in the module's block, D31/D32); the المستشار tab now has 2 pages → opens a menu, e2e_nav N3/N6 updated). Water FIRST, then disease: daDocWater computes free NH₃ (Emerson pKa from °C), DO saturation (Benson–Krause),
+  NOTE: the 'vol' field auto-fills with the TANKS' volume only — in a RAS the sump / filters add water, so salt and
+  bicarbonate kg come out LOW unless the user types the system volume (owner told; possible later: system volume from settings).
+  CO₂ from alkalinity + pH (pK1 by °C), Cl⁻:NO₂ ratio, salt kg (to 10× NO₂, NaCl 60.66 % Cl) and NaHCO₃ kg (1.68 per mg/L as
+  CaCO₃, to 120) for the system volume; limits = farm's (daWqLimits / daFarmLIM: DO, pH, temp) + tilapia constants DA_DOC_SP
+  (NH₃ 0.05/0.2, NO₂ 0.5/1, CO₂ 20/30, alk 80/50, NO₃ 150/300). DA_DOC_DIS = tilapia rules (strep, columnaris, aeromonas,
+  external parasites, ich, saprolegnia, TiLV, francisella, gas bubble): symptom weights + context points (temp, recent
+  stocking / transfer, mortality pattern), a KEY symptom (or need()) required, score ≥ 3; conf strong ≥ 6 / likely ≥ 4.
+  Cards sorted by severity (critical / urgent / watch) then score; each = why · first steps · confirm · prevent. NEVER a
+  drug dose (owner's rule: medicines through a vet) — e2e D17 checks. daDocContext(farm, sec, date) reads the section:
+  latest daily reading ≤ 3 days, weekly ≤ 10 days (water_quality scope section; fields ammonia→tan, nitrite, nitrate,
+  alkalinity, chloride), tanks / fish / volume (r.volume, same fallback as _txLiveRows) / top density, mortality last 3 days vs
+  the 14 before (% of fish per day → none / chronic / sudden) + causes, feed last 3 days vs the 7 before (drop %), stocking /
+  transfer in 14 days. All fields editable; "إدخال يدوي" = no farm. State in window._doc (inputs data-nodirty → no ● mark).
+  Saves nothing (no new record type). "📋 انسخ التقرير" = daDocText. Next (owner's plan): barramundi / sobaity rules,
+  standalone page without login, case history + 24/48 h follow-up.
 - COMPARE → TAKE AQUAMANAGER'S NUMBERS (owner 2026-11-29; module `aqm_cmp_apply.js` + daCmpFile keeps the workbook
   (window._cmp.wb) and daCmpCard shows the box #cmp-apply when not all match; test `e2e_cmpapply`). Site Overview →
   "⚖️ قارن بالأكوامانجر" → "📥 خد أرقام الأكوامانجر": the SAME import (daParseAquaManager → daRunImport incl. the
@@ -697,7 +715,7 @@ pip install playwright --break-system-packages && python -m playwright install c
 mkdir -p /tmp/jstools && cd /tmp/jstools && npm install acorn xlsx@0.18.5
 APP_ROOT=<folder containing index.html> python3 dev/tests/e2e_auth.py      # each suite prints "N/N passed"
 ```
-74 e2e suites (+10 needing files in uploads: 2510.xls ×6, the FH1 photo for e2e_paper, 2.xls for e2e_aqx, 588.xls for e2e_aqw and `pip install xlrd`), ~545 checks. Run in batches (<300 s per command). `e2e_aqm, e2e_edit, e2e_loops, e2e_ras3, e2e_week, e2e_backdate` need the owner's AquaManager
+75 e2e suites (+10 needing files in uploads: 2510.xls ×6, the FH1 photo for e2e_paper, 2.xls for e2e_aqx, 588.xls for e2e_aqw and `pip install xlrd`), ~545 checks. Run in batches (<300 s per command). `e2e_aqm, e2e_edit, e2e_loops, e2e_ras3, e2e_week, e2e_backdate` need the owner's AquaManager
 export at `/mnt/user-data/uploads/2510.xls` (not in the repo — farm data). Every suite also reports app-side errors (must be 0; `e2e_push` shows exactly 1 on purpose: the mocked missing table push_subs).
 Container setup that worked (2026-11-26): Chromium is already in /opt/pw-browsers → `export PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`; `pip install playwright xlrd --break-system-packages`; acorn/xlsx in /tmp/jstools and `NODE_PATH=/tmp/jstools/node_modules` for `update_functions.js`; `curl -L -o /tmp/mnist.pkl.gz` the mnist URL above for the OCR suites. Do NOT run 6+ suites in parallel (e2e_sync Y11 'Failed to fetch' under load; 13/13 alone). e2e_tanklayout sometimes stops at the F4 arrange click only at the end of a FULL 3-at-a-time run (2 of 4 full runs); alone, under heavy load and in a partial runner it passes 16/16, state checked correct — a timing flake, not a bug.
 

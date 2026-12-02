@@ -21,8 +21,10 @@ with sync_playwright() as p:
     pg.click('#topnav-panel [data-v="growth-curves"]'); pg.wait_for_timeout(300)
     check('N2 picking a page opens it and closes the menu', pg.evaluate('currentView') == 'growth-curves' and not pg.is_visible('#topnav-panel'))
     check('N2 current tab is highlighted', 'on' in pg.get_attribute('#topnav .tn-g[data-g="analysis"]', 'class'))
-    pg.click('#topnav .tn-g[data-g="ai"]'); pg.wait_for_timeout(300)
-    check('N6 single-page tab goes straight there', pg.evaluate('currentView') == 'ai' and not pg.is_visible('#topnav-panel'))
+    pg.click('#topnav .tn-g[data-g="ai"]'); pg.wait_for_timeout(300)   # 2026-12-02: the Farm Doctor joined the AI advisor → 2 pages, the tab opens its menu
+    panel = pg.inner_text('#topnav-panel') if pg.is_visible('#topnav-panel') else ''
+    pg.click('#topnav-panel [data-v="ai"]'); pg.wait_for_timeout(300)
+    check('N6 the advisor tab lists the Farm Doctor + AI advisor, picking one opens it', 'طبيب المزرعة' in panel and 'المستشار الذكي' in panel and pg.evaluate('currentView') == 'ai' and not pg.is_visible('#topnav-panel'), panel)
     pg.click('#topnav .tn-g[data-g="prod"]'); pg.wait_for_timeout(150); pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
     esc = not pg.is_visible('#topnav-panel')
     pg.click('#topnav .tn-g[data-g="prod"]'); pg.wait_for_timeout(150); pg.mouse.click(30, 600); pg.wait_for_timeout(150)
@@ -35,7 +37,7 @@ with sync_playwright() as p:
     check('N4 other farm admins do not see "إدارة المنصة"', 'platform' not in pg.evaluate(ALLOWED))
     pg.evaluate('doLogout(true)'); pg.wait_for_timeout(400)
     login(pg,'worker@example.com','work123'); wait_sync(pg)
-    allowed = pg.evaluate(ALLOWED); legacy = sorted((set(visible_views(pg)) - {'all-units', 'quick-feed', 'tx-feeding', 'feed-week', 'photo-entry'}) | {'smart', 'help', 'feed-sheet', 'wq-sheet'})  # added to the menu 2026-10-28: smart alerts (worker already had view_dashboard), user guide (everyone), daily feed sheet (input_feeding)
+    allowed = pg.evaluate(ALLOWED); legacy = sorted((set(visible_views(pg)) - {'all-units', 'quick-feed', 'tx-feeding', 'feed-week', 'photo-entry'}) | {'smart', 'help', 'feed-sheet', 'wq-sheet'})  # added to the menu 2026-10-28: smart alerts (worker already had view_dashboard), user guide (everyone); 2026-12-02 Farm Doctor (view_dashboard, like the AI advisor), daily feed sheet (input_feeding)
     check('N3 worker sees exactly the pages they are allowed (same as before)', allowed == legacy, (sorted(set(allowed) ^ set(legacy))))
     groups = pg.evaluate("() => daNavGroups().map(g => g.id)")
     check('N3 empty tabs disappear for the worker (no setup / finance)', 'setup' not in groups and 'finance' not in groups, groups)
