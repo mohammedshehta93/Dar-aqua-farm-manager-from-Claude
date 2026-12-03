@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-03 PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-03 AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -154,6 +154,18 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   DONE (owner, 2026-11-26): SQL run, Worker + 3 secrets + cron set, notifications arrive with their text. daPushEnable names the failing step in the
   toast ([permission|service|subscribe|save]; "table not set up" for 42P01 / 404) and keeps window._daPushErr. Worker URL assumed
   farm-push.mohammedshehta86.workers.dev (change DA_PUSH_URL if different).
+- AUDIT TRAIL REPORT "who recorded what and when" (owner 2026-12-03, ISO audit; module `audit_report.js`, test
+  `e2e_auditreport`). View 'audit-report' (reports menu, right after paper-print; admin/engineer/manager only via a
+  canAccessView wrapper; a button on the old 'audit-log' page links to it — VIEWS['audit-log'] is wrapped). For a period
+  (by the RECORD's date) + farm / person / type / "only what needs a look" (late > 1 day, entered before its day, edited,
+  no name): each record with by/byName/byRole, `at` shown in LOCAL time, delay = local day of `at` − record date
+  (imports `aqm-import`/`import` have no delay), source label (DA_AR_SRC), reviewedBy, and every `history` entry (field
+  old → new, who, when). Summary KPIs + per-person table (records, % same day, late, edits made, deletes). Deleted records
+  of the period: cloud tombstones fetched on demand (`transactions?data->>deleted=eq.true`, deletedBy/deletedAt — every
+  device) merged with this device's DEL_LOG_KEY. Print = hidden iframe `#ar-frame` (A4 landscape, logo/company from the
+  paper-print config), Arabic (rtl) or English; Excel via exceljs (daPpLib): sheets Summary / Records / Deleted. Read-only.
+  Limits: `at` is the device clock (not server time); records saved before the stamp have no name. Mock: harness supports
+  the `data->>deleted` filter.
 - PRINT THE PAPER LOGS (owner 2026-12-03, ISO audit: the farm records only in the tool now; module `paper_print.js`, test
   `e2e_paperprint` on synthetic farms F7/F8). View 'paper-print' (🖨️ first item of التقارير; admin / engineer / manager only —
   canAccessView wrapper, VIEW_PERMS view_reports). Feed Log (Letter) and Daily Testing Log (A4) shaped like the farm's Word
