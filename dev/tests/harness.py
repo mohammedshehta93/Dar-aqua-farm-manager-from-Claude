@@ -242,6 +242,7 @@ def make_handler(sb):
                     lim = int(q.get('limit', ['1000'])[0]); off = int(q.get('offset', ['0'])[0])
                     return j(route, 200, rr[off:off + lim])
                 rows_all = [{'data':r['data']} for r in sb.tx.values() if r['farm_id'] == mf]
+                if q.get('data->>deleted'): rows_all = [x for x in rows_all if str(x['data'].get('deleted')).lower() == q['data->>deleted'][0][3:]]   # delete marks only (audit report)
                 lim = int(q.get('limit', ['100000'])[0]); off = int(q.get('offset', ['0'])[0])
                 return j(route, 200, rows_all[off:off + lim])
             if m == 'POST':
