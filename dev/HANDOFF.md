@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-03 PRINT THE PAPER LOGS · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -154,6 +154,27 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   DONE (owner, 2026-11-26): SQL run, Worker + 3 secrets + cron set, notifications arrive with their text. daPushEnable names the failing step in the
   toast ([permission|service|subscribe|save]; "table not set up" for 42P01 / 404) and keeps window._daPushErr. Worker URL assumed
   farm-push.mohammedshehta86.workers.dev (change DA_PUSH_URL if different).
+- PRINT THE PAPER LOGS (owner 2026-12-03, ISO audit: the farm records only in the tool now; module `paper_print.js`, test
+  `e2e_paperprint` on synthetic farms F7/F8). View 'paper-print' (🖨️ first item of التقارير; admin / engineer / manager only —
+  canAccessView wrapper, VIEW_PERMS view_reports). Feed Log (Letter) and Daily Testing Log (A4) shaped like the farm's Word
+  forms (header logo | company + title | Rev + Date + Feed Type / Testing Time; colours #215E99 / #1B6CA8 / #DAE9F7 /
+  grid #83CAEB; Calibri→Carlito→Arial), one sheet per day for a range ≤ 62 days, filled from the records:
+  feed = Σ kg of every feeding record of the tank/day; a single record with a `meals` breakdown is printed as recorded
+  (positional when the day's meal count = the group's), else the TOTAL is split EQUALLY over the day's meals in order
+  (daPpSplit: 0.01 kg steps when the total allows, whole grams for grams groups, remainder to the first meals, sum exact);
+  fasted → X in every meal; size; dead (countRaw "2+1" kept); Total feed / Total mortality; Reviewed / Approved blank.
+  Layout from daSheetGroups: each meal group → halves of ≤ 28 tanks (split evenly, snapped to a section boundary within 2
+  rows) → two halves per table, one table per page ("Feeding Schedule" / "Feeding Schedule k — Section …").
+  Testing log: per section the ws-<sec>-<date> record, else the average of that day's readings of the section / its
+  tanks; ✔/✘ from daWqLimits (acceptance row printed from them); Testing Time = record time; Checked by = record tech.
+  Owner's choices: meal TIMES and the NUMBER of meals change with the water temperature → editable per day and per group
+  (header cells; − / +; "same meals every day"); EVERY cell editable before printing — edits live in window._pp only
+  (yellow on screen, never printed, never written to the records; "↩️ back to the tool numbers"); NO footer line, NO
+  scan look (owner dropped it). Days without records are listed and not printed unless "print the empty days too".
+  Print = new window (window.print → Print / Save as PDF). Form look in the synced sheets config: 'print' =
+  {company, logo (data URL, resized ≤ 400×200), titles:{farm}}, Rev codes 'rev:feed' / 'rev:wq' (same keys as the sheets).
+  The farm's logo is NOT in the repo — the owner uploads it on the page. Screen: daPpCss neutralises the app's table
+  styles inside .pp-page (sticky / uppercase th, !important padding, tr:last-child no bottom border).
 - FARM DOCTOR (owner 2026-12-02 chose fixed rules, no AI service; module `farm_doctor.js`, test `e2e_doctor` — chemistry vs
   Python, rules, records, page). View 'doctor' (🩺, first item of the المستشار group, owner 2026-12-02: admin, engineer and
   manager ONLY — never workers, even with view_dashboard: canAccessView wrapper in the module's block, D31/D32); the المستشار tab now has 2 pages → opens a menu, e2e_nav N3/N6 updated). Water FIRST, then disease: daDocWater computes free NH₃ (Emerson pKa from °C), DO saturation (Benson–Krause),
