@@ -17826,6 +17826,7 @@ var DA_DOC_MORT = {none:'مفيش نفوق ملحوظ', chronic:'قليل ومس
 var DA_DOC_SEV = {critical:{icon:'🔴', label:'طوارئ — اتصرف دلوقتي', bg:'#fee2e2', fg:'#991b1b', rank:3},
   urgent:{icon:'🟠', label:'خلال 24 ساعة', bg:'#ffedd5', fg:'#9a3412', rank:2}, watch:{icon:'🟢', label:'راقب', bg:'#dcfce7', fg:'#166534', rank:1}};
 
+var DA_DOC_NEED = [['do', 'الأكسجين'], ['temp', 'الحرارة'], ['ph', 'pH'], ['tan', 'الأمونيا الكلية TAN'], ['no2', 'النيتريت']];
 // ── water evaluation: numbers + which limits they break ──
 // w = {temp, ph, do, tan, no2, no3, alk, cl, vol}; lim = farm limits (daWqLimits + daFarmLIM)
 function daDocWater(w, lim){
@@ -17856,8 +17857,11 @@ function daDocWater(w, lim){
     else if(t < sp.tempOptLo || t > sp.tempOptHi) add('temp', 'watch', 'الحرارة ' + t + '° برا المثالي للبلطي (' + sp.tempOptLo + '–' + sp.tempOptHi + ')'); }
   if(vol){ var s = daDocSaltKg(no2, cl, vol), b = daDocBicarbKg(alk, vol); if(s) o.calc.saltKg = s; if(b) o.calc.bicarbKg = b; }
   o.v = {temp:t, ph:ph, 'do':dO, tan:tan, no2:no2, no3:no3, alk:alk, cl:cl, vol:vol};
+  // what was not measured (owner 2026-12-03: say so instead of staying silent) — the ones that can kill fast first
+  o.missing = DA_DOC_NEED.filter(function(x){ return o.v[x[0]] == null; }).map(function(x){ return x[1]; });
   return o;
 }
+function daDocHandled(c){ return (c.ctx && c.ctx.handlingShare || 0) >= 0.6; }
 
 // ── disease rules (Nile tilapia). w = symptom weight; extra(c) adds context points; key = symptoms one of which must be there ──
 var DA_DOC_DIS = [
@@ -17892,8 +17896,8 @@ var DA_DOC_DIS = [
     confirm:['شعيرات فطرية تحت الميكروسكوب'],
     prevent:['تداول بالراحة', 'متسيبش الحرارة تنزل']},
   {id:'tilv', title:'اشتباه فيروس البلطي (TiLV)', key:['_sudden'], w:{eyeop:2, dark:1, ulcer:1, lethargy:1, offfeed:1},
-    extra:function(c){ var o = []; if(c.mort === 'sudden') o.push([3, 'نفوق مفاجئ وكبير']); if(c.s.recent) o.push([2, 'بعد نقل أو تخزين جديد']); if(c.s.smallfish) o.push([1, 'في الصغير أكتر']); return o; },
-    need:function(c){ return c.mort === 'sudden' && (c.s.recent || c.s.eyeop || c.s.dark); },
+    extra:function(c){ var o = []; if(c.mort === 'sudden' && !daDocHandled(c)) o.push([3, 'نفوق مفاجئ وكبير']); if(c.s.recent) o.push([2, 'بعد نقل أو تخزين جديد']); if(c.s.smallfish) o.push([1, 'في الصغير أكتر']); return o; },
+    need:function(c){ return c.mort === 'sudden' && (c.s.eyeop || c.s.dark || (c.s.recent && !daDocHandled(c))); },
     first:['أمن حيوي فوراً: أدوات وشباك لكل وحدة لوحدها، ووقّف النقل بين الأقسام', 'متطلّعش سمك حي من المزرعة', 'شيل النافق وتخلّص منه صح (دفن بالجير أو حرق)'],
     confirm:['عينات لمعمل PCR للفيروس', 'بلّغ الطبيب البيطري والجهة المختصة'],
     prevent:['زريعة من مفرخ معروف ونضيف', 'حجر صحي قبل ما الزريعة تدخل الأحواض']},
@@ -17940,67 +17944,125 @@ function daDocDiagnose(input){
   DA_DOC_DIS.forEach(function(d){
     var keyHit = d.key.some(function(k){ return s[k]; }) || (d.need && d.need(c));
     if(!keyHit) return;
-    var score = 0, why = [];
-    Object.keys(d.w).forEach(function(k){ if(s[k]){ score += d.w[k]; why.push(daDocSymLabel(k)); } });
+    var score = 0, why = [], signs = 0;
+    Object.keys(d.w).forEach(function(k){ if(s[k]){ score += d.w[k]; signs++; why.push(daDocSymLabel(k)); } });
     d.extra(c).forEach(function(e){ score += e[0]; why.push(e[1]); });
     if(score < 3) return;
     var sev = score >= 6 || (d.id === 'tilv') ? (mort === 'sudden' ? 'critical' : 'urgent') : (mort === 'none' ? 'watch' : 'urgent');
-    out.push({id:d.id, kind:'disease', sev:sev, title:d.title, conf:score >= 6 ? 'احتمال قوي' : score >= 4 ? 'محتمل' : 'احتمال ضعيف', score:score, why:why, first:d.first, confirm:d.confirm, prevent:d.prevent});
+    var conf = score >= 6 ? 'احتمال قوي' : score >= 4 ? 'محتمل' : 'احتمال ضعيف';
+    // owner 2026-12-03 "realistic": a disease is never "likely" from the records alone — it needs a sign seen on the fish
+    if(!signs){ conf = 'احتمال ضعيف'; if(sev === 'critical') sev = 'urgent'; why.push('مفيش عرض متعلّم على السمك — افحص كام سمكة وعلّم اللي تشوفه'); }
+    out.push({id:d.id, kind:'disease', sev:sev, title:d.title, conf:conf, score:score, why:why, first:d.first, confirm:d.confirm, prevent:d.prevent});
   });
   // feeding / management from the farm's records
   if(ctx.feedDrop != null && ctx.feedDrop >= 30) out.push({id:'appetite', kind:'feed', sev:'urgent', title:'الأكل قلّ', score:5,
-    why:['علف آخر ٣ أيام أقل بـ ' + Math.round(ctx.feedDrop) + '٪ من الأسبوع اللي قبله'], first:['قلة الأكل أول علامة — راجع المية والأعراض اللي فوق', 'متعلفش أكتر من اللي بياكله (العلف الزيادة بيبوّظ المية)'], confirm:['راقب الأكل في كل وجبة يومين'], prevent:[]});
+    why:['متوسط العلف اليومي آخر أيام كاملة متسجلة أقل بـ ' + Math.round(ctx.feedDrop) + '٪ من الأسبوع اللي قبلها (نفس التانكات، من غير النهارده)'], first:['قلة الأكل أول علامة — راجع المية والأعراض اللي فوق', 'متعلفش أكتر من اللي بياكله (العلف الزيادة بيبوّظ المية)'], confirm:['راقب الأكل في كل وجبة يومين'], prevent:[]});
   if(s.offfeed && !out.some(function(x){ return x.sev !== 'watch'; })) out.push({id:'offfeed', kind:'feed', sev:'watch', title:'قلة أكل من غير سبب واضح', score:3,
     why:['قلة أكل والمية في الحدود ومفيش أعراض مرض واضحة'], first:['قلّل العلف للي بياكله فعلاً', 'اتأكد من جودة العلف وتاريخه وطريقة تخزينه', 'راجع الحرارة وحجم الحبيبة على وزن السمك'], confirm:['جرّب شيكارة علف تانية في تانك واحد'], prevent:[]});
   if(ctx.densMax != null && ctx.densAlarm && ctx.densMax >= ctx.densAlarm) out.push({id:'density', kind:'mgmt', sev:'watch', title:'كثافة عالية', score:2,
     why:['أعلى كثافة في السكشن ' + ctx.densMax.toFixed(1) + ' كجم/م³ (الحد ' + ctx.densAlarm + ')'], first:['خطط لفرز أو نقل لما المشكلة تهدى (مش وقت المرض)'], confirm:[], prevent:['خطة المزرعة: سعة كل مرحلة']});
-  if(mort !== 'none' && !out.some(function(x){ return x.kind === 'disease' || x.kind === 'water'; })) out.push({id:'unknown', kind:'mgmt', sev:mort === 'sudden' ? 'critical' : 'urgent', title:'نفوق من غير سبب واضح من البيانات', score:1,
+  var cz = ctx.causes3 ? Object.keys(ctx.causes3).map(function(k){ return k + ' ' + ctx.causes3[k]; }).join('، ') : '';
+  if(mort !== 'none' && daDocHandled(c)) out.push({id:'handling', kind:'mgmt', sev:'urgent', title:'نفوق بعد تداول أو نقل', score:4,
+    why:['أغلب نفوق آخر ٣ أيام متسجل تداول / إصابة' + (cz ? ' (' + cz + ')' : '')],
+    first:['وقّف الفرز والنقل في السكشن ده لحد ما النفوق يهدى', 'شيل النافق والمجروح كل يوم', 'راقب الجروح: لو ظهرت بقع بيضا أو احمرار خلال ٣–١٠ أيام علّمها هنا وشخّص تاني'],
+    confirm:['لو النفوق مكمل بعد ٣ أيام من غير تداول جديد: مش من التداول — افحص السمك'], prevent:['تداول بالراحة، شبك ناعم، ملح خفيف في مية النقل', 'متفرزش والمية مش مظبوطة أو في الحر']});
+  if(ctx.o2dead3 > 0){ var wdo = out.filter(function(x){ return x.id === 'w-do'; })[0];
+    if(wdo) wdo.why.push('فيه ' + ctx.o2dead3 + ' نافق متسجل نقص أكسجين آخر ٣ أيام');
+    else out.push({id:'o2cause', kind:'water', sev:'urgent', title:'نفوق متسجل نقص أكسجين', score:5,
+      why:[ctx.o2dead3 + ' نافق آخر ٣ أيام سببه متسجل نقص أكسجين' + (water.v['do'] != null ? '، والأكسجين المقاس ' + water.v['do'] + ' — غالباً الوقعة كانت في وقت تاني (الفجر)' : '، ومفيش قراءة أكسجين')],
+      first:['قيس الأكسجين الفجر (قبل الشمس) — أوطى وقت', 'راجع البلاورز والتهوية والكهربا بالليل', 'قلّل العلف لحد ما تتأكد'], confirm:['قراءات أكسجين كل كام ساعة يومين'], prevent:['إنذار أكسجين ومولد احتياطي']}); }
+  if(mort !== 'none' && !out.some(function(x){ return x.kind === 'disease' || x.kind === 'water' || x.id === 'handling'; })) out.push({id:'unknown', kind:'mgmt', sev:mort === 'sudden' ? 'critical' : 'urgent', title:'نفوق من غير سبب واضح من البيانات', score:1,
     why:['النفوق ' + DA_DOC_MORT[mort] + ' والقراءات اللي اتدخلت مش بتفسّره'], first:['قيس الأكسجين دلوقتي (وكمان الفجر)', 'قيس TAN والنيتريت', 'افحص كام سمكة: جلد وخياشيم وعيون، وشرّح واحدة', 'علّم الأعراض اللي شايفها هنا وشخّص تاني'], confirm:['لو النفوق مستمر: عينات لمعمل وطبيب بيطري'], prevent:[]});
   out.sort(function(a, b){ return DA_DOC_SEV[b.sev].rank - DA_DOC_SEV[a.sev].rank || b.score - a.score; });
   var top = out.length ? out[0].sev : null;
-  return {cards:out, water:water, sev:top};
+  return {cards:out, water:water, sev:top, missing:water.missing};
 }
 function daDocSymLabel(k){ var o = ''; DA_DOC_SYM.forEach(function(g){ g[1].forEach(function(x){ if(x[0] === k) o = x[1]; }); }); return o || k; }
 
 // ── what the farm's records say about one section ──
 function daDocSecOfTx(t){ var r = typeof daRawUnit === 'function' ? daRawUnit(t.unit) : null; return t.scope === 'section' ? t.unit : (r && r.section) || daSecOf(t.unit); }
+// owner 2026-12-03 "reliable data, realistic results": workers record at the end of the day or the next morning, so the
+// feed trend uses whole past days only (today is never counted, a day nobody recorded yet is skipped, not read as 0) and
+// only the tanks that are in the section now and were fed in both windows (a harvested / moved tank is not "less
+// appetite"). Water: per field the LATEST day, and on that day the WORST tank (lowest DO, highest TAN / NO₂ …); free NH₃
+// is worked out per tank with that tank's own pH / temperature of the same day when it has them. Mortality: the 3 days
+// end today only if deaths were already recorded today; causes of those days are kept (handling vs oxygen vs other).
+var DA_DOC_HANDLING = /تداول|إصابة|اصابة|نقل|فرز|حصاد|handling|injur|transfer|grading/i, DA_DOC_O2CAUSE = /أكسجين|اكسجين|oxygen/i;
+var DA_DOC_WORST = {temp:['ext', 28], ph:['ext', 7.5], 'do':['min'], tan:['max'], no2:['max'], no3:['max'], alk:['min'], cl:['min']};
 function daDocContext(farm, sec, date){
   date = date || daToday();
-  var o = {farm:farm, sec:sec, date:date, w:{}, src:{}, fish:0, bio:0, vol:0, densMax:null, tanks:0, dead3:0, dead14:0, causes:{}, recent:false};
+  var o = {farm:farm, sec:sec, date:date, w:{}, src:{}, srcInfo:{}, fish:0, bio:0, vol:0, densMax:null, tanks:0, dead3:0, dead14:0, causes:{}, causes3:{}, recent:false, handling3:0, o2dead3:0};
   var units = {};
   _txLiveRows().forEach(function(r){
     if((r.section || daSecOf(r.unit)) !== sec || !(r.fishNo > 0)) return;
     units[r.unit] = 1; o.tanks++; o.fish += r.fishNo || 0; o.bio += r.biomass || 0; o.vol += parseFloat(r.volume) || (r.biomass && r.density > 0 ? r.biomass / r.density : 0);   // same volume rule as _txLiveRows
     if(r.density != null && (o.densMax == null || r.density > o.densMax)) o.densMax = r.density;
   });
-  var d3 = daAddDays(date, -2), d10 = daAddDays(date, -9), d14 = daAddDays(date, -16), dDaily = daAddDays(date, -3), dWeekly = daAddDays(date, -10), dRecent = daAddDays(date, -14);
-  var feed3 = 0, feed7 = 0, map = {temp:'temp', ph:'ph', 'do':'do', ammonia:'tan', nitrite:'no2', nitrate:'no3', alkalinity:'alk', chloride:'cl'};
+  var dDaily = daAddDays(date, -3), dWeekly = daAddDays(date, -10), dRecent = daAddDays(date, -14), map = {temp:'temp', ph:'ph', 'do':'do', ammonia:'tan', nitrite:'no2', nitrate:'no3', alkalinity:'alk', chloride:'cl'};
+  var wq = [], feeds = [], morts = [], mortToday = false;
   getTX().forEach(function(t){
     if(t.deleted || !t.date || t.date > date) return;
-    if(t.type === 'water_quality'){
-      if(daDocSecOfTx(t) !== sec) return;
-      Object.keys(map).forEach(function(k){
-        var v = t[k]; if(v === undefined || v === null || v === '' || isNaN(v)) return;
-        var from = ['temp', 'ph', 'do'].indexOf(k) >= 0 ? dDaily : dWeekly; if(t.date < from) return;
-        var f = map[k]; if(!o.src[f] || t.date > o.src[f]){ o.w[f] = +v; o.src[f] = t.date; }
-      });
-      return;
-    }
+    if(t.type === 'water_quality'){ if(t.date >= dWeekly && daDocSecOfTx(t) === sec) wq.push(t); return; }
     if(!units[t.unit] && daDocSecOfTx(t) !== sec) return;
-    if(t.type === 'mortality'){ var n = parseInt(t.count) || 0; if(t.date >= d3) o.dead3 += n; else if(t.date >= d14) o.dead14 += n;
-      if(t.date >= d14 && n && t.cause && typeof daCauseLabel === 'function'){ var cl = daCauseLabel(t.cause); o.causes[cl] = (o.causes[cl] || 0) + n; } }
-    else if(t.type === 'feeding'){ var kg = parseFloat(t.kg) || 0; if(t.date >= d3) feed3 += kg; else if(t.date >= d10) feed7 += kg; }
+    if(t.type === 'mortality'){ morts.push(t); if(t.date === date && (parseInt(t.count) || 0) > 0) mortToday = true; }
+    else if(t.type === 'feeding'){ if(units[t.unit]) feeds.push(t); }
     else if((t.type === 'stocking' || t.type === 'transfer_in' || t.type === 'transfer_out') && t.date >= dRecent) o.recent = true;
   });
+  // ── water: values per (unit, day), then per field the latest day and its worst tank
+  var cell = {};
+  wq.forEach(function(t){ var k = t.unit + '|' + t.date, c = cell[k] = cell[k] || {unit:t.unit, date:t.date, v:{}};
+    Object.keys(map).forEach(function(f){ var v = t[f]; if(v === undefined || v === null || v === '' || isNaN(v)) return; c.v[map[f]] = +v; }); });
+  var cells = Object.keys(cell).map(function(k){ return cell[k]; });
+  var pick = function(f, from){
+    var have = cells.filter(function(c){ return c.v[f] != null && c.date >= from; }); if(!have.length) return null;
+    var day = have.reduce(function(m, c){ return c.date > m ? c.date : m; }, ''), same = have.filter(function(c){ return c.date === day; }), rule = DA_DOC_WORST[f];
+    var best = same[0];
+    same.forEach(function(c){ var v = c.v[f], b = best.v[f];
+      if(rule[0] === 'min' ? v < b : rule[0] === 'max' ? v > b : Math.abs(v - rule[1]) > Math.abs(b - rule[1])) best = c; });
+    return {c:best, n:same.length, day:day};
+  };
+  var set = function(f, r, note){ if(!r) return; o.w[f] = r.c.v[f]; o.src[f] = r.day; o.srcInfo[f] = {unit:r.c.unit, n:r.n, note:note || ''}; };
+  ['do', 'no2', 'no3', 'alk', 'cl'].forEach(function(f){ set(f, pick(f, f === 'do' ? dDaily : dWeekly)); });
+  var pT = pick('temp', dDaily), pP = pick('ph', dDaily);
+  // free NH₃: the tank with the most of it on the latest TAN day, with its own pH / °C of that day when it has them
+  var tanDay = pick('tan', dWeekly);
+  if(tanDay){
+    var cand = cells.filter(function(c){ return c.v.tan != null && c.date === tanDay.day; }), top = null;
+    cand.forEach(function(c){
+      var ph = c.v.ph != null ? c.v.ph : (pP ? pP.c.v.ph : null), tp = c.v.temp != null ? c.v.temp : (pT ? pT.c.v.temp : null), am = daDocNH3(c.v.tan, ph, tp);
+      var score = am ? am.nh3 : c.v.tan / 1000;
+      if(!top || score > top.score) top = {c:c, score:score, own:c.v.ph != null && c.v.temp != null};
+    });
+    set('tan', {c:top.c, n:cand.length, day:tanDay.day});
+    if(top.own && (!pP || tanDay.day >= pP.day) && (!pT || tanDay.day >= pT.day)){ set('ph', {c:top.c, n:1, day:tanDay.day}, 'pair'); set('temp', {c:top.c, n:1, day:tanDay.day}, 'pair'); }
+  }
+  if(o.w.ph == null) set('ph', pP); if(o.w.temp == null) set('temp', pT);
+  // ── feed: whole past days, tanks fed in both windows, fasting days left out
+  var e3 = daAddDays(date, -1), s3 = daAddDays(date, -3), s7 = daAddDays(date, -10), byU = {}, fastDay = {}, days3 = {}, days7 = {};
+  feeds.forEach(function(t){ if(t.date > e3 || t.date < s7) return; if(t.fasted){ fastDay[t.date] = 1; return; }
+    var u = byU[t.unit] = byU[t.unit] || {a:0, b:0}, kg = parseFloat(t.kg) || 0;
+    if(t.date >= s3){ u.a += kg; days3[t.date] = 1; } else { u.b += kg; days7[t.date] = 1; } });
+  Object.keys(fastDay).forEach(function(d){ delete days3[d]; delete days7[d]; });
+  var feed3 = 0, feed7 = 0; Object.keys(byU).forEach(function(k){ if(byU[k].a > 0 && byU[k].b > 0){ feed3 += byU[k].a; feed7 += byU[k].b; } });
+  var n3 = Object.keys(days3).length, n7 = Object.keys(days7).length;
+  o.feed3 = feed3; o.feed7 = feed7; o.feedDays3 = n3; o.feedDays7 = n7;
+  o.feedDrop = n3 >= 2 && n7 >= 3 && feed7 > 0 ? Math.max(0, (1 - (feed3 / n3) / (feed7 / n7)) * 100) : null;
+  // ── mortality: the last 3 days (ending today only when today's deaths are already in), the 14 before
+  var mEnd = mortToday ? date : daAddDays(date, -1), m3 = daAddDays(mEnd, -2), m14 = daAddDays(mEnd, -16);
+  o.mortEnd = mEnd;
+  morts.forEach(function(t){ var n = parseInt(t.count) || 0; if(!n || t.date > mEnd || t.date < m14) return;
+    var cl = t.cause && typeof daCauseLabel === 'function' ? daCauseLabel(t.cause) : '';
+    if(t.date >= m3){ o.dead3 += n; if(cl){ o.causes3[cl] = (o.causes3[cl] || 0) + n; if(DA_DOC_HANDLING.test(cl)) o.handling3 += n; if(DA_DOC_O2CAUSE.test(cl)) o.o2dead3 += n; } }
+    else o.dead14 += n;
+    if(cl) o.causes[cl] = (o.causes[cl] || 0) + n; });
   if(o.vol) o.w.vol = Math.round(o.vol * 10) / 10;
   o.tankVol = o.w.vol || 0;   // the tanks only; the system's saved volume (tanks + sump + filters) wins (owner 2026-12-03)
   var sv = daDocSysVol(farm, sec); if(sv){ o.w.vol = sv; o.volSrc = 'sys'; } else o.volSrc = o.vol ? 'tanks' : '';
-  o.feed3 = feed3; o.feed7 = feed7;
-  o.feedDrop = feed7 > 0 ? Math.max(0, (1 - (feed3 / 3) / (feed7 / 7)) * 100) : null;
   // mortality pattern: % of the fish per day, last 3 days vs the 14 before
   var base = o.fish + o.dead3 + o.dead14, r3 = base ? o.dead3 / 3 / base * 100 : 0, r14 = base ? o.dead14 / 14 / base * 100 : 0;
   o.mortRate3 = r3; o.mortRate14 = r14;
   o.mort = r3 >= 0.1 && r3 >= 3 * Math.max(r14, 0.01) ? 'sudden' : (r3 >= 0.02 || r14 >= 0.02) ? 'chronic' : 'none';
+  o.handlingShare = o.dead3 ? o.handling3 / o.dead3 : 0;
   var lim = typeof daFarmLIM === 'function' ? daFarmLIM(farm) : {}; o.densAlarm = lim.densAlarm;
   return o;
 }
@@ -18023,24 +18085,33 @@ var DA_DOC_FIELDS = [['temp', 'الحرارة', '°C'], ['ph', 'pH', ''], ['do',
   ['no3', 'نترات NO₃', 'mg/L N'], ['alk', 'القلوية', 'mg/L CaCO₃'], ['cl', 'الكلوريد Cl⁻', 'mg/L'], ['vol', 'حجم المية في النظام', 'م³']];
 function daDocState(){ var st = window._doc = window._doc || {}; if(!st.w) st.w = {}; if(!st.s) st.s = {}; if(!st.src) st.src = {}; if(!st.date) st.date = daToday(); return st; }
 function daDocLoad(farm, sec){
-  var st = daDocState(); st.farm = farm; st.sec = sec; st.w = {}; st.src = {}; st.ctx = null; st.out = null; st.s = {};
-  if(farm && sec){ var c = daDocContext(farm, sec, st.date); st.ctx = c; st.w = JSON.parse(JSON.stringify(c.w)); st.src = c.src; st.mort = c.mort; st.volSrc = c.volSrc; if(c.recent) st.s.recent = true; }
+  var st = daDocState(); st.farm = farm; st.sec = sec; st.w = {}; st.src = {}; st.srcInfo = {}; st.ctx = null; st.out = null; st.s = {};
+  if(farm && sec){ var c = daDocContext(farm, sec, st.date); st.ctx = c; st.w = JSON.parse(JSON.stringify(c.w)); st.src = c.src; st.srcInfo = c.srcInfo; st.mort = c.mort; st.volSrc = c.volSrc; if(c.recent) st.s.recent = true; }
   else { st.mort = 'none'; st.volSrc = ''; }
 }
-function daDocSet(k, v){ var st = daDocState(); st.w[k] = v === '' ? '' : parseFloat(v); delete st.src[k]; if(k === 'vol') st.volSrc = 'typed'; }
+function daDocSet(k, v){ var st = daDocState(); st.w[k] = v === '' ? '' : parseFloat(v); delete st.src[k]; if(st.srcInfo) delete st.srcInfo[k]; if(k === 'vol') st.volSrc = 'typed'; }
 function daDocTog(k){ var st = daDocState(); st.s[k] = !st.s[k]; var el = document.querySelector('.doc-sym[data-k="' + k + '"]'); if(el) el.classList.toggle('on', !!st.s[k]); }
 function daDocRun(){
   var st = daDocState(), c = st.ctx || {};
-  st.out = daDocDiagnose({w:st.w, s:st.s, mort:st.mort || 'none', lim:daDocLimits(st.farm), ctx:{feedDrop:c.feedDrop, densMax:c.densMax, densAlarm:c.densAlarm}});
+  st.out = daDocDiagnose({w:st.w, s:st.s, mort:st.mort || 'none', lim:daDocLimits(st.farm), ctx:{feedDrop:c.feedDrop, densMax:c.densMax, densAlarm:c.densAlarm, handlingShare:c.handlingShare, o2dead3:c.o2dead3, causes3:c.causes3}});
   var el = document.getElementById('doc-out'); if(el){ el.innerHTML = daDocOutHTML(st); el.scrollIntoView({behavior:'smooth', block:'start'}); }
+}
+function daDocSrcNote(st, f){   // "worst of 6 tanks: F1.S01T03" / "same sample as the ammonia"
+  var i = st.srcInfo && st.srcInfo[f]; if(!i) return '';
+  var u = String(i.unit || ''), sec = u.indexOf('T') > 0 && u.split('.').length > 1 && /T\d/.test(u) ? u.split('.').slice(-1)[0] : '';
+  if(i.note === 'pair') return ' · نفس عينة الأمونيا (' + daEsc(u) + ')';
+  return i.n > 1 ? ' · أسوأ تانك ' + daEsc(sec || u) + ' من ' + i.n : (sec ? ' · ' + daEsc(sec) : '');
 }
 function daDocFmt(v, d){ return v == null || isNaN(v) ? '—' : (+v).toFixed(d); }
 function daDocOutHTML(st){
   var r = st.out; if(!r) return '';
   var h = '', calc = r.water.calc, sev = r.sev ? DA_DOC_SEV[r.sev] : DA_DOC_SEV.watch;
   var tk = st.volSrc === 'tanks' ? ' — <b style="color:var(--amber)">⚠️ على حجم التانكات بس، الكمية الحقيقية أكبر</b>' : '';
+  var miss = r.missing || [];
   h += '<div class="card" id="doc-sum" style="margin-bottom:12px;background:' + sev.bg + ';color:' + sev.fg + ';border:none;font-weight:800;font-size:16px">'
-    + (r.cards.length ? sev.icon + ' ' + sev.label + ' — ' + r.cards.length + ' ' + (r.cards.length === 1 ? 'مشكلة محتملة' : 'مشاكل محتملة') : '✅ مفيش مشكلة واضحة من القراءات والأعراض دي') + '</div>';
+    + (r.cards.length ? sev.icon + ' ' + sev.label + ' — ' + r.cards.length + ' ' + (r.cards.length === 1 ? 'مشكلة محتملة' : 'مشاكل محتملة') : (miss.length ? '✅ مفيش مشكلة في اللي اتقاس — بس فيه قراءات ناقصة' : '✅ مفيش مشكلة واضحة من القراءات والأعراض دي')) + '</div>';
+  if(miss.length) h += '<div class="card" id="doc-missing" style="margin-bottom:12px;background:#fffbeb;color:#92400e;border:1.5px solid #fcd34d;font-size:13px">⚠️ <b>النتيجة ناقصة:</b> مفيش قراءة '
+    + miss.join('، ') + '. ' + (miss.indexOf('الأكسجين') >= 0 ? 'الأكسجين أهم واحدة — قيسه قبل ما تعتمد على التشخيص.' : 'قيسها واكتبها فوق وشخّص تاني.') + '</div>';
   var rows = [['أمونيا حرة NH₃', daDocFmt(calc.nh3, 3) + ' mg/L', calc.nh3frac != null ? (calc.nh3frac * 100).toFixed(1) + '٪ من TAN' : 'محتاج TAN و pH وحرارة'],
     ['تشبع الأكسجين', calc.o2pct != null ? calc.o2pct.toFixed(0) + '٪' : '—', calc.o2sat != null ? 'المية تشيل ' + calc.o2sat.toFixed(2) + ' mg/L عند الحرارة دي' : 'محتاج حرارة'],
     ['CO₂ (محسوب)', daDocFmt(calc.co2, 1) + ' mg/L', calc.co2 != null ? 'من القلوية والـpH' : 'محتاج قلوية و pH'],
@@ -18070,6 +18141,7 @@ function daDocText(st){
   var sy = Object.keys(st.s || {}).filter(function(k){ return st.s[k]; }).map(daDocSymLabel); if(sy.length) L.push('الأعراض: ' + sy.join('، '));
   L.push('النفوق: ' + DA_DOC_MORT[st.mort || 'none']);
   if(!r.cards.length) L.push('✅ مفيش مشكلة واضحة');
+  if(r.missing && r.missing.length) L.push('⚠️ النتيجة ناقصة — مفيش قراءة: ' + r.missing.join('، '));
   r.cards.forEach(function(cd){ L.push(''); L.push(DA_DOC_SEV[cd.sev].icon + ' ' + cd.title + (cd.conf ? ' (' + cd.conf + ')' : '')); cd.first.forEach(function(x){ L.push('- ' + x); }); });
   L.push(''); L.push('تشخيص مبدئي — مش بديل عن الطبيب البيطري.');
   return L.join('\n');
@@ -18091,9 +18163,10 @@ function renderDoctor(){
     h += '<div class="card" id="doc-ctx" style="margin-bottom:12px;font-size:13px;line-height:1.8"><div style="font-weight:800;margin-bottom:4px">📋 من سجلات المزرعة</div>'
       + c.tanks + ' تانك · ' + Math.round(c.fish).toLocaleString('en') + ' سمكة · ' + (c.bio / 1000).toFixed(2) + ' طن'
       + (c.densMax != null ? ' · أعلى كثافة ' + c.densMax.toFixed(1) + ' كجم/م³' : '') + '<br>'
-      + 'نفوق آخر ٣ أيام: <b>' + c.dead3 + '</b> (' + c.mortRate3.toFixed(3) + '٪ في اليوم) · الـ١٤ يوم اللي قبلهم: ' + c.dead14 + ' (' + c.mortRate14.toFixed(3) + '٪ في اليوم)'
-      + (cz ? '<br>أسباب النفوق المسجلة: ' + cz : '') + '<br>'
-      + 'علف آخر ٣ أيام: ' + c.feed3.toFixed(1) + ' كجم' + (c.feedDrop != null ? ' (' + (c.feedDrop >= 1 ? 'أقل بـ ' + Math.round(c.feedDrop) + '٪' : 'زي العادي') + ')' : '')
+      + 'نفوق آخر ٣ أيام' + (c.mortEnd !== c.date ? ' (لحد امبارح — النهارده لسه متسجلش)' : '') + ': <b>' + c.dead3 + '</b> (' + c.mortRate3.toFixed(3) + '٪ في اليوم) · الـ١٤ يوم اللي قبلهم: ' + c.dead14 + ' (' + c.mortRate14.toFixed(3) + '٪ في اليوم)'
+      + (cz ? '<br>أسباب النفوق المسجلة (آخر ١٧ يوم): ' + cz : '') + '<br>'
+      + (c.feedDrop != null ? 'العلف في المتوسط آخر ' + c.feedDays3 + ' أيام (من غير النهارده): ' + (c.feed3 / c.feedDays3).toFixed(1) + ' كجم/يوم مقابل ' + (c.feed7 / c.feedDays7).toFixed(1) + ' قبلها (' + (c.feedDrop >= 1 ? 'أقل بـ ' + Math.round(c.feedDrop) + '٪' : 'زي العادي') + ')'
+        : 'العلف: مفيش أيام متسجلة كفاية للمقارنة (محتاج يومين في آخر ٣ أيام و٣ أيام في الأسبوع اللي قبلهم)')
       + (c.recent ? '<br>🔄 فيه تخزين أو نقل آخر ١٤ يوم' : '') + '</div>';
   }
   h += '<div class="card" style="margin-bottom:12px"><div style="font-weight:800;margin-bottom:8px">💧 قراءات المية <span style="font-weight:400;font-size:11px;color:var(--muted)">(اتملت من آخر قراءات السكشن — غيّر أي رقم)</span></div>'
@@ -18102,7 +18175,7 @@ function renderDoctor(){
     var v = st.w[f[0]], src = st.src[f[0]];
     h += '<div class="field" style="margin:0"><label>' + f[1] + ' <span style="color:var(--muted);font-size:10px">' + f[2] + '</span></label>'
       + '<input type="number" step="any" inputmode="decimal" id="doc-' + f[0] + '" data-nodirty="1" value="' + (v === undefined || v === '' || v == null || isNaN(v) ? '' : v) + '" style="' + inp + ';width:100%" oninput="daDocSet(&quot;' + f[0] + '&quot;,this.value)">'
-      + (src ? '<div style="font-size:10px;color:var(--muted)">قراءة ' + src + '</div>' : '')
+      + (src ? '<div style="font-size:10px;color:' + (src < daAddDays(st.date, -2) ? 'var(--amber)' : 'var(--muted)') + '">قراءة ' + src + daDocSrcNote(st, f[0]) + '</div>' : '')
       + (f[0] === 'vol' ? '<div id="doc-volnote" style="font-size:10px;margin-top:2px;color:' + (st.volSrc === 'tanks' ? 'var(--amber)' : 'var(--muted)') + '">'
         + (st.volSrc === 'sys' ? '✓ حجم النظام المحفوظ للسكشن ده' : st.volSrc === 'tanks' ? '⚠️ ده حجم التانكات بس — اكتب حجم النظام كله (تانكات + سمب + فلاتر)' : 'حجم النظام كله (تانكات + سمب + فلاتر)')
         + (st.farm && st.sec ? ' <a href="#" id="doc-volsave" onclick="daDocSaveVol();return false">💾 احفظه للسكشن</a>' : '') + '</div>' : '')
