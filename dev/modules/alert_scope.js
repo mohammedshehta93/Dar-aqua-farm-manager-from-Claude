@@ -6,10 +6,10 @@
 // the global one → limits saved on the alert page often never applied. Now: each tank is judged by its own farm's
 // limit → else the global limit → else the default; and the alert page shows/edits an explicit scope.
 var DA_LIM_KEYS = {densAlarm:'densAlarm', densWarn:'densWarn', cntAlarm:'cntAlarm', cntWarn:'cntWarn', frLow:'frLow', frHigh:'frHigh',
-  mortCrit:'mortCrit', mortWarn:'mortWarn', doCrit:'doCrit', doWarn:'doWarn', ammCrit:'ammCrit', ammWarn:'ammWarn', phLo:'phMin', phHi:'phMax',
+  mortCrit:'mortCrit', mortWarn:'mortWarn', doCrit:'doCrit', doWarn:'doWarn', ammCrit:'ammCrit', ammWarn:'ammWarn', nh3Warn:'nh3Warn', nh3Crit:'nh3Crit', phLo:'phMin', phHi:'phMax',
   sgrSlow:'sgrSlow', tempHi:'tempHi', tempLo:'tempLo'};
 var DA_LIM_DEF = {densAlarm:25, densWarn:15, cntAlarm:120, cntWarn:80, frLow:60, frHigh:150, mortCrit:1, mortWarn:0.3, doCrit:4, doWarn:5,
-  ammCrit:0.5, ammWarn:0.1, phLo:6.5, phHi:9, sgrSlow:0.5, tempHi:32, tempLo:22};
+  ammCrit:0.5, ammWarn:0.1, nh3Warn:0.05, nh3Crit:0.2, phLo:6.5, phHi:9, sgrSlow:0.5, tempHi:32, tempLo:22};
 function daRawSettings(scope){ try{ return JSON.parse(localStorage.getItem(_settingsKey(!scope || scope === 'global' ? 'all' : scope)) || '{}') || {}; }catch(e){ return {}; } }
 var _limMemo = {v:-1, m:{}};
 function daFarmLIM(farm){

@@ -21,6 +21,7 @@ var DA_UR_RULES = [
   [/Available that day: ([\d,]+) fish · (\d+) g/g, 'اس دن موجود: $1 مچھلی · $2 گرام'], [/^(\d+) records$/g, '$1 ریکارڈ'],
   [/Numbers typed in this sheet are not saved\. Change (.+?)\?/g, 'اس شیٹ میں لکھے نمبر محفوظ نہیں۔ $1 بدلیں؟'], [/Readings typed are not saved\. Change (.+?)\?/g, 'لکھی گئی ریڈنگ محفوظ نہیں۔ $1 بدلیں؟']];
 var DA_UR = {
+  'Under TAN: free ammonia worked out from the section\'s pH and temperature of the day —':'TAN کے نیچے: سیکشن کے اسی دن کے pH اور درجہ حرارت سے نکالا گیا فری امونیا —', '🧮 Calculator':'🧮 کیلکولیٹر', 'No pH / temperature for this section':'اس سیکشن کا pH / درجہ حرارت نہیں',
   'Report faults':'خرابی کی اطلاع', 'Fix faults (technician)':'خرابی ٹھیک کرنا (ٹیکنیشن)', 'Request purchases':'خریداری کی درخواست', 'Approve purchases':'خریداری کی منظوری', 'Stock count':'اسٹاک گنتی',
   'Calcium carbonate CaCO₃':'کیلشیم کاربونیٹ CaCO₃', 'Sodium bicarbonate NaHCO₃':'سوڈیم بائی کاربونیٹ NaHCO₃', 'bag':'بوری', 'jerrycan':'کین', 'box':'ڈبہ',
   '🔐 Change password':'🔐 پاس ورڈ بدلیں', 'Change password':'پاس ورڈ بدلیں', 'New password':'نیا پاس ورڈ', 'Confirm password':'پاس ورڈ کی تصدیق', '✅ Password changed':'✅ پاس ورڈ بدل گیا',

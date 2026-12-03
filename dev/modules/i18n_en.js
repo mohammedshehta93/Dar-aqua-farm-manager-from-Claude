@@ -36,6 +36,8 @@ var DA_EN = [
   ['سيب الخانة فاضية لو القياس ده متعملش النهارده. الأرقام بتتحفظ مع قراية السكشن الأسبوعية لنفس اليوم.', 'Leave a box empty if that test was not done today.'],
   ['قراية واحدة لكل سكشن — الأمونيا بتتسجل مع علف الأسبوع في التوأم الرقمي لوحدها', 'One reading per section'],
   ['قراية واحدة لكل سكشن — نفس الشيت الورق', 'One reading per section — same as the paper log'],
+  ['تحت الـ TAN: الأمونيا الحرة محسوبة من pH وحرارة السكشن لنفس اليوم —', 'Under TAN: free ammonia worked out from the section\'s pH and temperature of the day —'],
+  ['🧮 الحاسبة', '🧮 Calculator'], ['مفيش pH/حرارة للسكشن', 'No pH / temperature for this section'],
   ['أي قراية برّه الحدود ← لازم إجراء تصحيحي مكتوب', 'Any reading out of range → a corrective action must be written'],
   ['✅ الشيت ده متسجل قبل كده — أي تعديل وحفظ بيعدّل نفس السجلات، مش بيكررها.', '✅ This sheet is already saved — editing and saving updates the same records, never duplicates them.'],
   ['✅ الشيت ده متسجل قبل كده — أي تعديل وحفظ بيعدّل نفس السجلات.', '✅ This sheet is already saved — editing and saving updates the same records.'],

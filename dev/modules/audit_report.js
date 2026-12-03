@@ -67,7 +67,7 @@ function daArValue(t, en){   // plain text (escaped where shown)
     case 'mortality': return (parseInt(t.count) || 0) + fish + (t.cause ? ' · ' + (typeof daCauseLabel === 'function' ? daCauseLabel(t.cause) : t.cause) : '');
     case 'sampling': return n(t.avgWt, 1) + ' g';
     case 'water_quality': return ['temp', 'do', 'ph', 'ammonia', 'nitrite'].filter(function(k){ return t[k] !== null && t[k] !== undefined && t[k] !== ''; })
-      .map(function(k){ return (k === 'temp' ? 'T' : k === 'do' ? 'DO' : k === 'ph' ? 'pH' : k === 'ammonia' ? 'NH₃' : 'NO₂') + ' ' + t[k]; }).join(' · ');
+      .map(function(k){ return (k === 'temp' ? 'T' : k === 'do' ? 'DO' : k === 'ph' ? 'pH' : k === 'ammonia' ? 'TAN' : 'NO₂') + ' ' + t[k]; }).join(' · ');
     case 'harvesting': return (parseInt(t.fishNo) || 0) + fish + ' · ' + n(t.kg, 1) + kg;
     case 'transfer_out': case 'transfer_in': case 'stocking': return (parseInt(t.fishNo) || 0) + fish + (t.avgWt ? ' · ' + n(t.avgWt, 0) + ' g' : '');
     case 'treatment': return (t.product || '') + (t.dose ? ' · ' + t.dose + ' ' + (t.doseUnit || '') : '');

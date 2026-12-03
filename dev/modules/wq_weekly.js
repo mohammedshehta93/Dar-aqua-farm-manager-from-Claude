@@ -4,7 +4,7 @@
 // Daily = temperature · pH · DO (the existing sheet). Weekly = ammonia (TAN) · nitrite · nitrate · alkalinity, per
 // section, on the same screen (toggle at the top). Saved as the section's weekly record of that date (id wn-<sec>-<date>,
 // the same record the digital twin reads), so the AquaManager copy of a day carries whatever was measured that day.
-var DA_WQW_FIELDS = [['ammonia', 'TAN / NH₃', 'mg/L', 0, 50], ['nitrite', 'NO₂', 'mg/L', 0, 50], ['nitrate', 'NO₃', 'mg/L', 0, 500], ['alkalinity', 'Alkalinity', 'mg/L CaCO₃', 0, 1000]];
+var DA_WQW_FIELDS = [['ammonia', 'TAN', 'mg/L N', 0, 50], ['nitrite', 'NO₂-N', 'mg/L', 0, 50], ['nitrate', 'NO₃', 'mg/L', 0, 500], ['alkalinity', 'Alkalinity', 'mg/L CaCO₃', 0, 1000]];
 function daWqwSecs(farm){ var o = {}; _txLiveRows().forEach(function(r){ if(r.farm !== farm && String(r.unit).indexOf(farm + '.') !== 0) return; var k = r.section || daSecOf(r.unit); if(k && daSecNo(k) !== null) o[k] = 1; });   // same as the daily log: the tank's own farm and section
   return Object.keys(o).sort(function(a, b){ return daSecNo(a) - daSecNo(b); }); }
 function daWqwModeBar(mode){
