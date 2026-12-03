@@ -71,7 +71,7 @@ with sync_playwright() as p:
       add({id:'ws-F1.S02-'+d, type:'water_quality', scope:'section', unit:'F1.S02', farm:'F1', date:d, temp:20});
       add({type:'mortality', source:'sheet', unit:'F1.S01T01', farm:'F1', date:d, count:30, cause:'disease'});
       add({type:'mortality', source:'sheet', unit:'F1.S01T02', farm:'F1', date:daAddDays(d,-8), count:2});
-      for(var i = 0; i < 10; i++) add({type:'feeding', source:'sheet', unit:'F1.S01T01', farm:'F1', date:daAddDays(d,-i), kg:i < 3 ? 3 : 10});
+      for(var i = 0; i <= 10; i++) add({type:'feeding', source:'sheet', unit:'F1.S01T01', farm:'F1', date:daAddDays(d,-i), kg:i < 4 ? 3 : 10});   // today (i=0) never counts
       add({type:'feeding', source:'sheet', unit:'F1.S02T01', farm:'F1', date:d, kg:50});
     })()""")
     cx = ev("daDocContext('F1','F1.S01',daToday())")
@@ -80,7 +80,35 @@ with sync_playwright() as p:
     check('D20 section totals: 3 tanks, 2600 − 32 dead = 2568 fish, volume 30 m³, top density (800 − 30 dead) × 250 g / 10 m³ = 19.25 kg/m³',
           cx['tanks'] == 3 and cx['fish'] == 2568 and cx['w'].get('vol') == 30 and abs(cx['densMax'] - 770 * 0.25 / 10) < 0.01, cx)
     check('D21 mortality 30 in 3 days vs 2 in the 14 before → "sudden"; cause recorded', cx['dead3'] == 30 and cx['dead14'] == 2 and cx['mort'] == 'sudden' and sum(cx['causes'].values()) == 30, cx)
-    check('D22 feed 3 kg/day vs 10 → 70 % less; another section\'s feed not counted', abs(cx['feedDrop'] - 70) < 0.5 and cx['feed3'] == 9, (cx['feedDrop'], cx['feed3'], cx['feed7']))
+    check('D22 feed 3 kg/day (3 whole days before today) vs 10 → 70 % less; another section\'s feed not counted', abs(cx['feedDrop'] - 70) < 0.5 and cx['feed3'] == 9 and cx['feedDays3'] == 3, (cx['feedDrop'], cx['feed3'], cx['feed7']))
+    # ── owner 2026-12-03 "reliable data, realistic results" ──
+    ev("""(function(){ var d = daToday(), P = daAddDays(d,-20), Q = daAddDays(d,-40), add = function(o){ o._skipValidation = true; addTX(o); };
+      add({type:'water_quality', unit:'F1.S02T01', farm:'F1', date:d, do:6.1});
+      add({type:'water_quality', unit:'F1.S02T02', farm:'F1', date:d, do:4.2});
+      add({type:'water_quality', unit:'F1.S02T01', farm:'F1', date:daAddDays(d,-1), do:2.0});            // older day: not the latest
+      add({type:'water_quality', unit:'F1.S02T01', farm:'F1', date:P, ammonia:2, ph:7.0, temp:28});
+      add({type:'water_quality', unit:'F1.S02T02', farm:'F1', date:P, ammonia:1.5, ph:8.2, temp:28});
+      for(var i = 1; i <= 10; i++){ var day = daAddDays(Q,-i);
+        if(i >= 4) { add({type:'feeding', source:'sheet', unit:'F1.S02T01', farm:'F1', date:day, kg:10}); add({type:'feeding', source:'sheet', unit:'F1.S02T02', farm:'F1', date:day, kg:10}); }
+        else if(i !== 2) add({type:'feeding', source:'sheet', unit:'F1.S02T01', farm:'F1', date:day, kg:5}); }
+      add({type:'feeding', source:'sheet', unit:'F1.S02T01', farm:'F1', date:Q, kg:1});   // today, only one meal recorded so far
+    })()""")
+    c2 = ev("daDocContext('F1','F1.S02',daToday())")
+    check('D36 several tanks the same day → the WORST one (DO 4.2 of 2 tanks), named; an older day\'s lower reading is not "latest"',
+          c2['w'].get('do') == 4.2 and c2['srcInfo']['do']['unit'] == 'F1.S02T02' and c2['srcInfo']['do']['n'] == 2, (c2['w'], c2['srcInfo']))
+    c3 = ev("daDocContext('F1','F1.S02',daAddDays(daToday(),-20))")
+    check('D37 free NH₃ per tank with ITS OWN pH: TAN 1.5 at pH 8.2 beats TAN 2 at pH 7.0 → that sample\'s TAN, pH and °C',
+          c3['w'].get('tan') == 1.5 and c3['w'].get('ph') == 8.2 and c3['srcInfo']['ph']['note'] == 'pair' and nh3(1.5, 8.2, 28) > nh3(2, 7.0, 28), (c3['w'], c3['srcInfo']))
+    c4 = ev("daDocContext('F1','F1.S02',daAddDays(daToday(),-40))")
+    check('D38 feed trend: today\'s half-day not counted, a day nobody recorded skipped (not 0), a tank not fed lately left out → 5 vs 10 kg/day = 50 %',
+          c4['feedDays3'] == 2 and c4['feed3'] == 10 and c4['feed7'] == 70 and abs(c4['feedDrop'] - 50) < 0.5, (c4['feedDays3'], c4['feed3'], c4['feed7'], c4['feedDrop']))
+    r = dx("{do:6.5, temp:28, ph:7.4, tan:0.5, no2:0.1}", "{recent:true}", 'sudden', "{handlingShare:0.8, causes3:{'تداول':40}}")
+    check('D39 sudden deaths recorded as handling after a transfer → "deaths after handling", no virus suspicion', 'handling' in ids(r) and 'tilv' not in ids(r) and 'unknown' not in ids(r), ids(r))
+    r = dx("{do:6.5, temp:28, ph:7.4, tan:0.5, no2:0.1}", "{recent:true}", 'sudden')
+    tv = [c for c in r['cards'] if c['id'] == 'tilv']
+    check('D40 a disease from the records alone (no sign ticked on the fish) → "weak", never an emergency, asks to examine fish', tv and tv[0]['conf'] == 'احتمال ضعيف' and tv[0]['sev'] == 'urgent' and any('افحص' in w for w in tv[0]['why']), r['cards'])
+    r = dx("{temp:28, ph:7.4}", "{}", 'chronic', "{o2dead3:5}")
+    check('D41 deaths recorded as "low oxygen" with no DO reading → oxygen card + the missing readings are listed', 'o2cause' in ids(r) and 'الأكسجين' in r['missing'] and 'الأمونيا الكلية TAN' in r['missing'], (ids(r), r['missing']))
 
     # ── the page ──
     ev("window._doc=null; show('doctor')"); pg.wait_for_timeout(400)
@@ -103,6 +131,7 @@ with sync_playwright() as p:
     check('D28 another section: its own readings, symptoms cleared', pg.input_value('#doc-temp') == '20' and pg.input_value('#doc-tan') == '' and not pg.query_selector('.doc-sym.on'))
     pg.select_option('#doc-farm', ''); pg.wait_for_timeout(300)
     pg.fill('#doc-do', '3'); pg.click('.doc-sym[data-k="gasp"]'); pg.click('#doc-run'); pg.wait_for_timeout(300)
+    check('D42 missing readings are said on the page, not silently skipped', 'مفيش قراءة' in pg.inner_text('#doc-missing') and 'الأمونيا' in pg.inner_text('#doc-missing'))
     check('D29 manual entry (no farm): DO 3 + gasping → oxygen first', pg.evaluate("document.querySelector('.doc-card').dataset.id") == 'w-do' and not pg.query_selector('#doc-ctx'))
     check('D30 typing in the doctor does not mark the tab unsaved', '●' not in (pg.inner_text('#da-tabbar') if pg.query_selector('#da-tabbar') else ''))
     c2, pw = new_page(p, sb); login(pw, 'w@workers.dar-aqua.app', 'work123'); pw.wait_for_function('() => !!window._cloudSyncDone', timeout=10000)
