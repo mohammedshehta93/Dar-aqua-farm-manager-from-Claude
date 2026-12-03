@@ -29,7 +29,7 @@
 ```
 export PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
 pip install "playwright==1.63.0" xlrd --break-system-packages   # must match the Chromium in /opt/pw-browsers
-mkdir -p /tmp/jstools && (cd /tmp/jstools && npm install acorn xlsx@0.18.5)
+mkdir -p /tmp/jstools && (cd /tmp/jstools && npm install acorn xlsx@0.18.5 docx@8.5.0 exceljs@4.4.0)
 export NODE_PATH=/tmp/jstools/node_modules
 APP_ROOT=$PWD python3 dev/tests/e2e_auth.py      # each suite prints "N/N passed"
 ```

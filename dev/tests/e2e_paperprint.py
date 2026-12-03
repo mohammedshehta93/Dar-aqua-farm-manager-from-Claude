@@ -1,7 +1,7 @@
 # Print the paper logs from the records (owner 2026-12-03, ISO audit): Feed Log + Daily Testing Log filled from the
 # tool, one sheet per day, same layout as the Word forms; daily totals split equally over the meals in order; meal count
 # and times per day; edits on the page only; empty days listed, not printed unless asked. SYNTHETIC farms / data only.
-import os, json, datetime as dt; os.environ['E2E_PORT'] = '8908'
+import os, io, json, zipfile, warnings, datetime as dt, docx, openpyxl; warnings.filterwarnings('ignore'); os.environ['E2E_PORT'] = '8908'
 import harness
 # synthetic farms: F7 = 6 sections × 5 tanks (one meal group), F8 = sections 1–2 × 8 tanks in grams + sections 3–9 × 3 tanks
 U = [(f'F7.S{s:02d}T{t:02d}', 500, 50) for s in range(1, 7) for t in range(1, 6)]
@@ -20,6 +20,18 @@ with sync_playwright() as p:
     c1, pg = new_page(p, sb); login(pg, 'admin@example.com', 'admin123'); pg.wait_for_function('() => !!window._cloudSyncDone', timeout=10000)
     ev = pg.evaluate
     pg.on('dialog', lambda d: d.accept())
+    LIB = {'docx@8.5.0': '/tmp/jstools/node_modules/docx/build/index.umd.js', 'exceljs@4.4.0': '/tmp/jstools/node_modules/exceljs/dist/exceljs.min.js'}
+    lib_hits = []
+    def lib_route(route, request):
+        for k, f in LIB.items():
+            if k in request.url: lib_hits.append(k); return route.fulfill(status=200, body=open(f, encoding='utf-8').read(), content_type='application/javascript')
+        return route.abort()
+    pg.route('**/cdn.jsdelivr.net/**', lib_route)
+    def download(btn):
+        with pg.expect_download(timeout=60000) as dl: pg.click(btn)
+        d = dl.value; b = open(d.path(), 'rb').read()
+        if OUT: os.makedirs(OUT, exist_ok=True); open(os.path.join(OUT, d.suggested_filename), 'wb').write(b)
+        return d.suggested_filename, b
     ev("""(() => { var all = daSheetCfgAll(); all.F7 = [{from:1, to:999, meals:['7', '9.30', '12.30', '3.30']}];
       all.F8 = [{from:1, to:2, meals:['8', '10', '12', '2', '4'], unit:'g'}, {from:3, to:999, meals:['7', '11', '3']}];
       localStorage.setItem(DA_SHEET_KEY, JSON.stringify(all)); })()""")
@@ -86,10 +98,24 @@ with sync_playwright() as p:
     ev("window._pp.withEmpty = true")
     check('P17 "print the empty days too" adds the empty day as a blank sheet', ev("daPpPrintHTML()").count('class="pp-page feed"') == 3)
     ev("window._pp.withEmpty = false")
-    with pg.expect_popup() as pop: pg.click('#pp-print')
-    w = pop.value; w.wait_for_load_state()
-    check('P18 the print button opens the sheets in a new window', w.evaluate("document.querySelectorAll('.pp-page').length") == 2)
-    w.close()
+    pg.click('#pp-print'); pg.wait_for_timeout(1200)
+    check('P18 "print" goes straight to printing (hidden frame on a computer, no new window) with the 2 sheets', ev("(() => { var f = document.getElementById('pp-frame'); return f ? f.contentWindow.document.querySelectorAll('.pp-page').length : -1; })()") == 2 and len(c1.pages) == 1)
+    check('P30 the company logo is built in (Dar Aqua) and the company line reads "Dar Aqua Agriculture"', ev("daPpIsDA()") and ev("DA_PP_LOGO_DA").startswith('data:image/png;base64,') and ev("DA_PP_LOGO_DA") in html and 'Dar Aqua Agriculture' in html, ev("daFarmName()"))
+    name, b = download('#pp-word')
+    dx = docx.Document(io.BytesIO(b)); z = zipfile.ZipFile(io.BytesIO(b))
+    txt = '\n'.join(c.text for tb in dx.tables for r in tb.rows for c in r.cells)
+    htxt = '\n'.join(c.text for sec in dx.sections for tb in sec.header.tables for r in tb.rows for c in r.cells)
+    check('P31 Word (.docx): one section per day with records (2), same table (Tank | times | Size | dead), the edits, header with logo, Rev, date, feed type',
+          name.endswith('.docx') and 'Fish Feed Log' in name and len(dx.sections) == 2 and 'Tank' in txt and '9.30' in txt and '0.9' in txt and '2+1' in txt and 'X' in txt and '5.86 kg' in txt
+          and any(n.startswith('word/media/') for n in z.namelist()) and 'Rev.AQU-FR-25-01-07' in htxt and 'Brand X 2mm' in htxt and dt.date.fromisoformat(D1).strftime('%d/%m/%Y') in htxt
+          and abs(dx.sections[0].page_width.cm - 21.59) < 0.05, (name, len(dx.sections), htxt[:200]))
+    name, b = download('#pp-excel')
+    wbk = openpyxl.load_workbook(io.BytesIO(b)); sh = wbk[dt.date.fromisoformat(D1).strftime('%d-%m-%Y')]
+    vals = [c.value for r in sh.iter_rows() for c in r if c.value is not None]
+    hdr = [c for r in sh.iter_rows() for c in r if c.value == 'Tank'][0]
+    check('P32 Excel (.xlsx): one sheet per day (2), numbers as numbers, the same table and header, colours, logo, Letter page',
+          name.endswith('.xlsx') and len(wbk.sheetnames) == 2 and 0.9 in vals and 0.83 in vals and '2+1' in vals and 'Brand X 2mm' in ' '.join(map(str, vals)) and hdr.fill.fgColor.rgb == 'FF215E99'
+          and any(x.startswith('xl/media/') for x in zipfile.ZipFile(io.BytesIO(b)).namelist()) and sh.page_setup.paperSize in (1, '1') and lib_hits == ['docx@8.5.0', 'exceljs@4.4.0'], (wbk.sheetnames, vals[:20], lib_hits))
     pg.click('#pp-reset'); pg.wait_for_timeout(300)
     check('P19 "back to the tool numbers" undoes this day\'s edits', row('F7.S01T01')['m'][0] == '0.84' and ev(f"window._pp.days['{D1}'].feedType") == 'Test Feed 2mm / Test Feed 3mm' and pg.inner_text('#pp-edits') == 'الأرقام زي ما هي في الأداة')
     # F8: grams group + a second group with 3 meals side by side
@@ -108,12 +134,18 @@ with sync_playwright() as p:
     check('P25 testing log prints on A4 with Rev, acceptance criteria from the limits, 6 sections', '@page{size:A4' in wh and 'Rev.AQU-LG-25-01-01' in wh and 'Acceptance Criteria' in wh and 'DO: &gt; 4 mg/L' in wh and wh.count('class="pp-sec"') == 6)
     pg.query_selector('#pp-sheet input[data-s="F7.S01"][data-f="do"]').fill('3'); pg.wait_for_timeout(200)
     check('P26 editing a reading re-checks it (DO 3 → ✘)', ev("document.querySelectorAll('#pp-sheet .pp-ok')[0].textContent") == '✘')
+    name, b = download('#pp-word'); dx = docx.Document(io.BytesIO(b)); txt = '\n'.join(c.text for tb in dx.tables for r in tb.rows for c in r.cells)
+    check('P33 testing log in Word: A4, readings, ✘ for the edited DO, corrective action, criteria, checked by', abs(dx.sections[0].page_height.cm - 29.7) < 0.05 and '✘' in txt and 'aerator on' in txt and 'Acceptance Criteria' in txt and 'Tech A' in txt and 'S-06' in txt, txt[:300])
+    name, b = download('#pp-excel'); sh = openpyxl.load_workbook(io.BytesIO(b)).active; vals = [c.value for r in sh.iter_rows() for c in r if c.value is not None]
+    check('P34 testing log in Excel: readings as numbers, ✘, notes, A4', 28 in vals and 3 in vals and '✘' in vals and 'aerator on' in vals and sh.page_setup.paperSize in (9, '9'), vals[:30])
     # form look settings
     pg.click('details.card summary >> text=شكل الورقة'); pg.fill('#pp-co', 'Test Company'); pg.fill('#pp-house', 'Test House 7'); pg.fill('#pp-rev-wq', 'TST-LG-01')
     png = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'icon-192.png')
     pg.set_input_files('#pp-logo', png); pg.click('#pp-cfg-save'); pg.wait_for_timeout(1200)
     wh = ev("daPpPrintHTML()")
-    check('P27 company, house name, Rev and logo saved and printed in the header', 'Test Company' in wh and 'Test House 7' in wh and 'Rev.TST-LG-01' in wh and 'src="data:image/' in wh, wh[:300])
+    check('P27 company, house name, Rev and logo saved and printed in the header', 'Test Company' in wh and 'Test House 7' in wh and 'Rev.TST-LG-01' in wh and 'src="data:image/' in wh and ev("DA_PP_LOGO_DA") not in wh, wh[:300])
+    ev("daPpLogoDel()"); none = ev("daPpPrintHTML()"); ev("daPpLogoDel(1)"); back = ev("daPpPrintHTML()")
+    check('P35 "remove the logo" → no logo; "company logo" → the built-in one again', '<img' not in none and ev("DA_PP_LOGO_DA") in back)
     for em, pw_, ok in (('eng@example.com', 'eng123', True), ('mgr@example.com', 'mgr123', True), ('w@workers.dar-aqua.app', 'work123', False)):
         cx, px = new_page(p, sb); login(px, em, pw_); px.wait_for_function('() => !!window._cloudSyncDone', timeout=10000)
         check('P28 ' + em.split('@')[0] + (' can open it' if ok else ' cannot open it'), px.evaluate("canAccessView('paper-print')") == ok)

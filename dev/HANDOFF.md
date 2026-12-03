@@ -171,7 +171,17 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   (header cells; − / +; "same meals every day"); EVERY cell editable before printing — edits live in window._pp only
   (yellow on screen, never printed, never written to the records; "↩️ back to the tool numbers"); NO footer line, NO
   scan look (owner dropped it). Days without records are listed and not printed unless "print the empty days too".
-  Print = new window (window.print → Print / Save as PDF). Form look in the synced sheets config: 'print' =
+  Output (owner 2026-12-03, same day): 🖨️ prints straight away (hidden iframe #pp-frame; phones: a new window, their
+  browsers print the parent page from an iframe), ⬇️ Word (.docx: docx@8.5.0, one SECTION per sheet so each has its own
+  header table with logo / Date / Feed Type, Letter or A4, fixed widths in cm) and ⬇️ Excel (.xlsx: exceljs@4.4.0, one
+  worksheet per day 'dd-mm-yyyy', numbers as numbers, merged header with the logo, page break between a day's tables,
+  fit to 1 page wide, Letter / A4). Libraries loaded from jsDelivr (unpkg fallback) only when a download is asked for —
+  offline → toast. Built from daPpModel(st, day) = the sheet as plain data (same values the HTML shows). Excel merged
+  ranges: style every cell, value on the first, merge LAST (ExcelJS writes a slave cell's value to the master).
+  Dar Aqua's logo is BUILT IN (DA_PP_LOGO_DA, 240×180 PNG ≈ 10 KB) when the tenant name matches /dar\s*aqua/ and no other
+  logo is set; company line defaults to 'Dar Aqua Agriculture' there. logo 'none' = no logo; '↩️ لوجو الشركة' = back to it.
+  e2e_paperprint routes the jsDelivr URLs to /tmp/jstools/node_modules (npm install docx@8.5.0 exceljs@4.4.0) and opens
+  the downloaded files with python-docx / openpyxl (needs `pip install python-docx openpyxl`). Form look in the synced sheets config: 'print' =
   {company, logo (data URL, resized ≤ 400×200), titles:{farm}}, Rev codes 'rev:feed' / 'rev:wq' (same keys as the sheets).
   The farm's logo is NOT in the repo — the owner uploads it on the page. Screen: daPpCss neutralises the app's table
   styles inside .pp-page (sticky / uppercase th, !important padding, tr:last-child no bottom border).
