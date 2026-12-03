@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-03 FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -154,6 +154,17 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   DONE (owner, 2026-11-26): SQL run, Worker + 3 secrets + cron set, notifications arrive with their text. daPushEnable names the failing step in the
   toast ([permission|service|subscribe|save]; "table not set up" for 42P01 / 404) and keeps window._daPushErr. Worker URL assumed
   farm-push.mohammedshehta86.workers.dev (change DA_PUSH_URL if different).
+- ONE-SCREEN DASHBOARD (owner 2026-12-03 "one page, attractive, fits the screen — no scrolling"; module
+  `dash_onepage.js`, test `e2e_dashone`). VIEWS.dashboard (wraps the final one, so it is merged LAST) = renderDashOne:
+  #dash1 = title line (greeting, #wr-card restyled as a chip, #d1-crit, #d1-full) + 6 KPI tiles (.d1-k) + 3 columns
+  (.d1-col: #d1-week feed/deaths 7 days with today hatched · #d1-water latest day per parameter — DO shows the LOWEST,
+  TAN the worst free NH₃ via daNH3Status — + #d1-secs biomass by section with the farms' split · #da-today, the same
+  card). daD1Fit sets #dash1's height to the window (≥1000×600 only) and clears the .shell min-height (100vh − 56 px
+  ignored the menu row → every page scrolled ~90 px); show() restores it on other pages. Lists scroll inside their card.
+  Phones stack and scroll. "العرض التفصيلي" = the previous dashboard (localStorage da_dash_full, #d1-short back); an empty
+  farm keeps its onboarding. Maintenance data loads after render (daMtLoad → #da-today outerHTML), as before. English
+  phrases added to DA_EN (short words are in their own <span>: the phrase matcher skips words under 4 letters inside a
+  sentence, and the Arabic ٪ sign keeps a line untranslated — use %).
 - FREE AMMONIA (owner 2026-12-03; module `ammonia.js`, test `e2e_ammonia`). The farm's "ammonia" box holds TAN (mg/L N,
   owner confirmed), nitrite = NO₂-N, fresh water. Before: labelled "NH₃" and compared with free-NH₃ limits → normal TAN
   raised red alarms (and WQ_PARAMS warn/alarm for ammonia, nitrite, nitrate, turbidity were the wrong way round: values
