@@ -38,7 +38,10 @@ if(!window._daAqmRepWrapped){
     var r = await _runPreRep.apply(this, arguments);
     // each such tank closes on the file's day like "close the cycle" does (an adjustment): its earlier days keep their fish
     // the file is the farm at the START of its day, so the tank emptied during the day before (still open that day)
-    em.forEach(function(e){ var d = daAddDays(od && od.value ? od.value : e.date, -1), n = (daStateAt(e.unit, d) || {}).fish || e.fish; if(n > 0 && !getTX().some(function(t){ return t.id === 'adj-aqm-' + e.unit + '-' + d; }))
+    // … but never before the tank's own AquaManager balance (records before it are inside it and skipped — a re-import of a
+    // file with the same date would leave the tank full; 2026-12-03, e2e_aqmreplace)
+    em.forEach(function(e){ var d = daAddDays(od && od.value ? od.value : e.date, -1), ru = daRawUnit(e.unit); if(ru && ru.open && ru.open.date > d) d = ru.open.date;
+      var n = (daStateAt(e.unit, d) || {}).fish || e.fish; if(n > 0 && !getTX().some(function(t){ return t.id === 'adj-aqm-' + e.unit + '-' + d; }))
       addTX({id:'adj-aqm-' + e.unit + '-' + d, type:'adjustment', unit:e.unit, date:d, count:n, reason:'مش في ملف الأكوامانجر — اتسجل فاضي', source:'aqm-import', _skipValidation:true}); });
     return r;
   };

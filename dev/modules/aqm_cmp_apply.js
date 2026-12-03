@@ -46,8 +46,9 @@ async function daCmpApply(){
   window._impParsed = p;
   await daRunImport();
   var d = daAddDays(day, -1);   // the file is the start of its day: emptied during the day before
-  em.forEach(function(e){ var n = (daStateAt(e.unit, day) || {}).fish || 0; if(n <= 0) return;
-    var id = 'adj-aqm-' + e.unit + '-' + d; if(getTX().some(function(t){ return t.id === id; })) id += '-' + Date.now().toString(36);
-    addTX({id:id, type:'adjustment', unit:e.unit, date:d, count:n, reason:'مش في ملف الأكوامانجر — اتسجل فاضي', source:'aqm-import', _skipValidation:true}); });
+  em.forEach(function(e){ var dd = d, ru = daRawUnit(e.unit); if(ru && ru.open && ru.open.date > dd) dd = ru.open.date;   // not before its own balance
+    var n = (daStateAt(e.unit, dd) || {}).fish || 0; if(n <= 0) return;
+    var id = 'adj-aqm-' + e.unit + '-' + dd; if(getTX().some(function(t){ return t.id === id; })) id += '-' + Date.now().toString(36);
+    addTX({id:id, type:'adjustment', unit:e.unit, date:dd, count:n, reason:'مش في ملف الأكوامانجر — اتسجل فاضي', source:'aqm-import', _skipValidation:true}); });
   window._cmp = keep; daCmpRun(true);
 }
