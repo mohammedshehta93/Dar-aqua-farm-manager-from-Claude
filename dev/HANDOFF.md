@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-03 PRINT THE PAPER LOGS, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-03 PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -240,6 +240,10 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   removed from the cloud, but other devices keep their local copy (pull never deletes) — as before.
   Also found: `feed_single.js` still had the pre-2026-11-08 daSingleFeed (legacy switch); update_functions would have put it
   back into the app → module aligned to the app (returns true). All 56 modules print "updated: none".
+- SAME-DATE RE-IMPORT (found 2026-12-03 while moving the tests to synthetic files; aqm_replace.js run wrapper + daCmpApply):
+  since AQUAMANAGER RESTOCK, records before a tank's balance date are skipped — so the 'emptied' adjustment (day before the
+  file) of a file with the SAME date as the tank's balance was skipped and the tank stayed full. The adjustment is now dated
+  max(day before the file, the tank's own open.date). e2e_aqmreplace R3/R7 fail on the 2026-12-03 live code, pass now.
 - RESTORE needs the farm name + the admin's password like a reset (owner 2026-12-03; daDaRestoreObj → daDaConfirm, file and
   archive; e2e_dataadmin D18).
 - DATA MANAGEMENT (owner 2026-11-25; module `data_admin.js`, SQL `dev/sql/farm_archives.sql`, test `e2e_dataadmin`;
@@ -642,7 +646,7 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   nothing is saved that day, "save first" when the sheet is dirty, per-day copy log on this device (`daaqx_copied`) →
   "✅ copied at hh:mm" or "⚠️ changed after copying — copy and paste again".
 - READING THE FARM'S OWN PAPER (owner 2026-11-07: "make the tool rely on my paper"; module `paper_ocr.js`, test
-  `e2e_paper` on the owner's real photo + `dev/tests/paper_truth.py` = values read by eye). Only FH1 feed log so far
+  `e2e_paper` — since 2026-12-03 on the SYNTHETIC photo dev/tests/data/fh1_synthetic.jpg + its truth json via paper_truth.py). Only FH1 feed log so far
   (DA_PAPER_TPL.F1 from FH1_Feed_Log docx: 14 cols, header + 26 rows). Grid: lines are LIGHT GREY (separate sensitive
   mask), skew found by projection-angle search per half page (perspective), header = first dark block, rows walked from
   it; columns = profile peaks walked left→right from the real previous line (printout ≠ Word widths). Cells sampled a bit
@@ -749,10 +753,13 @@ pip install playwright --break-system-packages && python -m playwright install c
 mkdir -p /tmp/jstools && cd /tmp/jstools && npm install acorn xlsx@0.18.5
 APP_ROOT=<folder containing index.html> python3 dev/tests/e2e_auth.py      # each suite prints "N/N passed"
 ```
-75 e2e suites (+10 needing files in uploads: 2510.xls ×6, the FH1 photo for e2e_paper, 2.xls for e2e_aqx, 588.xls for e2e_aqw and `pip install xlrd`), ~545 checks. Run in batches (<300 s per command). `e2e_aqm, e2e_edit, e2e_loops, e2e_ras3, e2e_week, e2e_backdate` need the owner's AquaManager
-export at `/mnt/user-data/uploads/2510.xls` (not in the repo — farm data). harness.DEFAULT_UNITS are SYNTHETIC since 2026-12-03 (800@250, 850@150, 950@100, 900@80, 700@400, 1000@40 — the old ones
-matched a real farm report; the repo is public); cycles / daily / fcr / fsheet / keys / records follow them. The suites that
-need the owner's AquaManager files (2510.xls …) still assert values taken from those files — to be rebuilt on synthetic files.
+Every suite runs WITHOUT the owner's files since 2026-12-03 (`pip install xlrd`; LibreOffice for the .xls): the AquaManager
+suites (e2e_aqm, aqmopen, aqmreplace, backdate, edit, loops, ras3, aqw, aqx, wqweekly) use SYNTHETIC exports from
+`dev/tests/synth_aqm.py` (Site Overview .xls with title rows + a dotted section-10 name + graded tanks, Site Measurements,
+Feeding; invented numbers on a synthetic 91-tank farm: F1 34, F2 57 with mixed section 10; built in /tmp/synth_aqm),
+e2e_paper uses `dev/tests/data/fh1_synthetic.jpg` (dev/forms/make_fh1_synthetic.py: the farm's form filled with invented
+values, Comic Relief pen-blue — plain one-stroke 1s like handwriting; Inter / Fira 1s read as 7). Run in batches (<300 s per command). harness.DEFAULT_UNITS are SYNTHETIC since 2026-12-03 (800@250, 850@150, 950@100, 900@80, 700@400, 1000@40 — the old ones
+matched a real farm report; the repo is public); cycles / daily / fcr / fsheet / keys / records follow them.
 Every suite also reports app-side errors (must be 0; `e2e_push` shows exactly 1 on purpose: the mocked missing table push_subs).
 Container setup that worked (2026-11-26): Chromium is already in /opt/pw-browsers → `export PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`; `pip install playwright xlrd --break-system-packages`; acorn/xlsx in /tmp/jstools and `NODE_PATH=/tmp/jstools/node_modules` for `update_functions.js`; `curl -L -o /tmp/mnist.pkl.gz` the mnist URL above for the OCR suites. Do NOT run 6+ suites in parallel (e2e_sync Y11 'Failed to fetch' under load; 13/13 alone). e2e_tanklayout sometimes stops at the F4 arrange click only at the end of a FULL 3-at-a-time run (2 of 4 full runs); alone, under heavy load and in a partial runner it passes 16/16, state checked correct — a timing flake, not a bug.
 
