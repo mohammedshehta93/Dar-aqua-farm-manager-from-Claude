@@ -234,6 +234,8 @@ function daDocContext(farm, sec, date){
     else if((t.type === 'stocking' || t.type === 'transfer_in' || t.type === 'transfer_out') && t.date >= dRecent) o.recent = true;
   });
   if(o.vol) o.w.vol = Math.round(o.vol * 10) / 10;
+  o.tankVol = o.w.vol || 0;   // the tanks only; the system's saved volume (tanks + sump + filters) wins (owner 2026-12-03)
+  var sv = daDocSysVol(farm, sec); if(sv){ o.w.vol = sv; o.volSrc = 'sys'; } else o.volSrc = o.vol ? 'tanks' : '';
   o.feed3 = feed3; o.feed7 = feed7;
   o.feedDrop = feed7 > 0 ? Math.max(0, (1 - (feed3 / 3) / (feed7 / 7)) * 100) : null;
   // mortality pattern: % of the fish per day, last 3 days vs the 14 before
@@ -242,6 +244,16 @@ function daDocContext(farm, sec, date){
   o.mort = r3 >= 0.1 && r3 >= 3 * Math.max(r14, 0.01) ? 'sudden' : (r3 >= 0.02 || r14 >= 0.02) ? 'chronic' : 'none';
   var lim = typeof daFarmLIM === 'function' ? daFarmLIM(farm) : {}; o.densAlarm = lim.densAlarm;
   return o;
+}
+// the whole water volume of a section's system (tanks + sump + filters), saved per farm / section, synced
+function daDocSysVolAll(){ try{ return JSON.parse(localStorage.getItem('daracqua_plan_v1_docvol') || '{}') || {}; }catch(e){ return {}; } }
+function daDocSysVol(farm, sec){ var v = parseFloat(((daDocSysVolAll()[farm] || {})[sec])); return v > 0 ? v : 0; }
+function daDocSaveVol(){
+  var st = daDocState(), v = parseFloat(st.w.vol); if(!st.farm || !st.sec) return;
+  if(!(v > 0)){ toast('⚠️ اكتب حجم النظام بالمتر المكعب الأول'); return; }
+  var all = daDocSysVolAll(); all[st.farm] = Object.assign({}, all[st.farm] || {}); all[st.farm][st.sec] = v;
+  localStorage.setItem('daracqua_plan_v1_docvol', JSON.stringify(all)); st.volSrc = 'sys';
+  toast('✅ اتحفظ حجم النظام لـ ' + st.sec + ': ' + v + ' م³'); show('doctor', true);
 }
 function daDocLimits(farm){
   var a = typeof daWqLimits === 'function' ? daWqLimits(farm) : {}, b = typeof daFarmLIM === 'function' ? daFarmLIM(farm) : {};
@@ -254,10 +266,10 @@ var DA_DOC_FIELDS = [['temp', 'الحرارة', '°C'], ['ph', 'pH', ''], ['do',
 function daDocState(){ var st = window._doc = window._doc || {}; if(!st.w) st.w = {}; if(!st.s) st.s = {}; if(!st.src) st.src = {}; if(!st.date) st.date = daToday(); return st; }
 function daDocLoad(farm, sec){
   var st = daDocState(); st.farm = farm; st.sec = sec; st.w = {}; st.src = {}; st.ctx = null; st.out = null; st.s = {};
-  if(farm && sec){ var c = daDocContext(farm, sec, st.date); st.ctx = c; st.w = JSON.parse(JSON.stringify(c.w)); st.src = c.src; st.mort = c.mort; if(c.recent) st.s.recent = true; }
-  else st.mort = 'none';
+  if(farm && sec){ var c = daDocContext(farm, sec, st.date); st.ctx = c; st.w = JSON.parse(JSON.stringify(c.w)); st.src = c.src; st.mort = c.mort; st.volSrc = c.volSrc; if(c.recent) st.s.recent = true; }
+  else { st.mort = 'none'; st.volSrc = ''; }
 }
-function daDocSet(k, v){ var st = daDocState(); st.w[k] = v === '' ? '' : parseFloat(v); delete st.src[k]; }
+function daDocSet(k, v){ var st = daDocState(); st.w[k] = v === '' ? '' : parseFloat(v); delete st.src[k]; if(k === 'vol') st.volSrc = 'typed'; }
 function daDocTog(k){ var st = daDocState(); st.s[k] = !st.s[k]; var el = document.querySelector('.doc-sym[data-k="' + k + '"]'); if(el) el.classList.toggle('on', !!st.s[k]); }
 function daDocRun(){
   var st = daDocState(), c = st.ctx || {};
@@ -268,14 +280,15 @@ function daDocFmt(v, d){ return v == null || isNaN(v) ? '—' : (+v).toFixed(d);
 function daDocOutHTML(st){
   var r = st.out; if(!r) return '';
   var h = '', calc = r.water.calc, sev = r.sev ? DA_DOC_SEV[r.sev] : DA_DOC_SEV.watch;
+  var tk = st.volSrc === 'tanks' ? ' — <b style="color:var(--amber)">⚠️ على حجم التانكات بس، الكمية الحقيقية أكبر</b>' : '';
   h += '<div class="card" id="doc-sum" style="margin-bottom:12px;background:' + sev.bg + ';color:' + sev.fg + ';border:none;font-weight:800;font-size:16px">'
     + (r.cards.length ? sev.icon + ' ' + sev.label + ' — ' + r.cards.length + ' ' + (r.cards.length === 1 ? 'مشكلة محتملة' : 'مشاكل محتملة') : '✅ مفيش مشكلة واضحة من القراءات والأعراض دي') + '</div>';
   var rows = [['أمونيا حرة NH₃', daDocFmt(calc.nh3, 3) + ' mg/L', calc.nh3frac != null ? (calc.nh3frac * 100).toFixed(1) + '٪ من TAN' : 'محتاج TAN و pH وحرارة'],
     ['تشبع الأكسجين', calc.o2pct != null ? calc.o2pct.toFixed(0) + '٪' : '—', calc.o2sat != null ? 'المية تشيل ' + calc.o2sat.toFixed(2) + ' mg/L عند الحرارة دي' : 'محتاج حرارة'],
     ['CO₂ (محسوب)', daDocFmt(calc.co2, 1) + ' mg/L', calc.co2 != null ? 'من القلوية والـpH' : 'محتاج قلوية و pH'],
     ['الكلوريد : النيتريت', calc.clRatio != null ? (calc.clRatio === Infinity ? '∞' : calc.clRatio.toFixed(1)) : '—', 'المطلوب ' + DA_DOC_SP.tilapia.clRatio + ' أو أكتر'],
-    ['ملح للنيتريت', calc.saltKg ? calc.saltKg.toFixed(0) + ' كجم' : '—', 'عشان الكلوريد يوصل ' + DA_DOC_SP.tilapia.clTarget + '× النيتريت'],
-    ['بيكربونات للقلوية', calc.bicarbKg ? calc.bicarbKg.toFixed(0) + ' كجم' : '—', 'عشان القلوية توصل ' + DA_DOC_SP.tilapia.alkTarget]];
+    ['ملح للنيتريت', calc.saltKg ? calc.saltKg.toFixed(0) + ' كجم' : '—', 'عشان الكلوريد يوصل ' + DA_DOC_SP.tilapia.clTarget + '× النيتريت' + tk],
+    ['بيكربونات للقلوية', calc.bicarbKg ? calc.bicarbKg.toFixed(0) + ' كجم' : '—', 'عشان القلوية توصل ' + DA_DOC_SP.tilapia.alkTarget + tk]];
   h += '<div class="card" style="margin-bottom:12px"><div style="font-weight:800;margin-bottom:8px">🧪 الحسابات</div><table class="doc-calc" style="width:100%;border-collapse:collapse;font-size:13px">'
     + rows.map(function(x){ return '<tr><td style="padding:5px;border-bottom:1px solid var(--line)">' + x[0] + '</td><td style="padding:5px;border-bottom:1px solid var(--line);font-weight:800;direction:ltr;text-align:right">' + x[1] + '</td><td style="padding:5px;border-bottom:1px solid var(--line);color:var(--muted);font-size:11px">' + x[2] + '</td></tr>'; }).join('') + '</table></div>';
   r.cards.forEach(function(cd){
@@ -331,7 +344,11 @@ function renderDoctor(){
     var v = st.w[f[0]], src = st.src[f[0]];
     h += '<div class="field" style="margin:0"><label>' + f[1] + ' <span style="color:var(--muted);font-size:10px">' + f[2] + '</span></label>'
       + '<input type="number" step="any" inputmode="decimal" id="doc-' + f[0] + '" data-nodirty="1" value="' + (v === undefined || v === '' || v == null || isNaN(v) ? '' : v) + '" style="' + inp + ';width:100%" oninput="daDocSet(&quot;' + f[0] + '&quot;,this.value)">'
-      + (src ? '<div style="font-size:10px;color:var(--muted)">قراءة ' + src + '</div>' : '') + '</div>';
+      + (src ? '<div style="font-size:10px;color:var(--muted)">قراءة ' + src + '</div>' : '')
+      + (f[0] === 'vol' ? '<div id="doc-volnote" style="font-size:10px;margin-top:2px;color:' + (st.volSrc === 'tanks' ? 'var(--amber)' : 'var(--muted)') + '">'
+        + (st.volSrc === 'sys' ? '✓ حجم النظام المحفوظ للسكشن ده' : st.volSrc === 'tanks' ? '⚠️ ده حجم التانكات بس — اكتب حجم النظام كله (تانكات + سمب + فلاتر)' : 'حجم النظام كله (تانكات + سمب + فلاتر)')
+        + (st.farm && st.sec ? ' <a href="#" id="doc-volsave" onclick="daDocSaveVol();return false">💾 احفظه للسكشن</a>' : '') + '</div>' : '')
+      + '</div>';
   });
   h += '</div></div>';
   h += '<div class="card" style="margin-bottom:12px"><div style="font-weight:800;margin-bottom:6px">🐟 الأعراض اللي شايفها</div>';

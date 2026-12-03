@@ -27,7 +27,8 @@ async function daDaBackup(){ toast('📦 بيجهّز النسخة…'); var o =
 // ── restore: the cloud first, then this device (and every other) reloads from it ──
 async function daDaRestoreObj(o, quiet){
   if(!o || !o.meta || o.meta.app !== 'Farm Manager' || !Array.isArray(o.tx) || !Array.isArray(o.units)) throw new Error('الملف ده مش نسخة من الأداة');
-  if(!quiet && !confirm('استعادة نسخة "' + o.meta.farm_name + '" من ' + o.meta.at.slice(0, 10) + ':\n' + o.units.length + ' تانك · ' + o.tx.length + ' سجل\n\nهتتضاف للي موجود (السجل اللي ليه نفس الرقم بيتحدث). تكمل؟')) return false;
+  // owner 2026-12-03: restoring (a file or an archive) needs the farm name + the admin's password, like a reset
+  if(!quiet && !(await daDaConfirm('استعادة نسخة "' + o.meta.farm_name + '" من ' + o.meta.at.slice(0, 10) + ': ' + o.units.length + ' تانك · ' + o.tx.length + ' سجل.\nهتتضاف للي موجود (السجل اللي ليه نفس الرقم بيتحدث).'))) return false;
   toast('♻️ بيستعيد…');
   if(o.units.length) await saveUnitsToCloud(o.units);
   var failed = o.tx.length ? await daUploadTxBatch(o.tx) : []; if(failed.length) throw new Error(failed.length + ' سجل مترفعوش — جرّب تاني');
