@@ -505,8 +505,8 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   tanks". daSecFix(sec, farm): a section without "S<n>" = the farm's single section "<farm>.S01" — applied in
   _txLiveRows (wrapper, custom_units.js), daRawUnit (perf_tune.js) and daUnitSecMap; daTankNo then numbers by the name's
   last number, or the order in the section. Test `e2e_nursery` (worker on a phone: feed, daily/weekly log, sampling).
-- FH2 REAL PHOTOS (2026-11-09; dev/tests/data/fh2_page{1,2}_real.jpg + fh2_real_truth.json read by eye, test
-  `e2e_paper_f2_real`). The farm feeds meal 1 and the last meal; X = not fed (empty tank or fish not fed) → meal {x:true},
+- FH2 REAL PHOTOS (2026-11-09; the photos, their truth file and test `e2e_paper_f2_real` were REMOVED from the public
+  repo on 2026-12-03 — real farm data; they remain in git history before that date). The farm feeds meal 1 and the last meal; X = not fed (empty tank or fish not fed) → meal {x:true},
   row fast when only X; a note written across a row (16.3 "176kg 600g 343PES") must not become feed. FINDINGS: the
   PRINTED form is a newer revision than FH2_Feed_Log docx (headers "7|11|3", "6:30|9:15|12:15|3:30", front "7:00|11:00|3:00")
   → column widths differ; photos taken at an angle (keystone). Grid now: table top edges = ends of the black header
