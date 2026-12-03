@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-03 AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-03 FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -200,6 +200,19 @@ Everything older is in the long list below (the first ~110 lines of it are the f
 - FARM DOCTOR (owner 2026-12-02 chose fixed rules, no AI service; module `farm_doctor.js`, test `e2e_doctor` — chemistry vs
   Python, rules, records, page). View 'doctor' (🩺, first item of the المستشار group, owner 2026-12-02: admin, engineer and
   manager ONLY — never workers, even with view_dashboard: canAccessView wrapper in the module's block, D31/D32); the المستشار tab now has 2 pages → opens a menu, e2e_nav N3/N6 updated). Water FIRST, then disease: daDocWater computes free NH₃ (Emerson pKa from °C), DO saturation (Benson–Krause),
+  RELIABLE DATA (owner 2026-12-03 "reliable data, realistic results"; checks D36–D42). Units confirmed by the owner: the
+  farm's "ammonia" box = TAN (kit reading), nitrite = NO₂-N, water is fresh (<1 ppt) — so the doctor's chemistry stands.
+  daDocContext: water per field = the LATEST day, and the WORST tank of that day (DO min, TAN/NO₂/NO₃ max, alk/Cl min,
+  temp/pH furthest from 28 / 7.5; DA_DOC_WORST); free NH₃ chosen per tank with that tank's own pH/°C of the same day
+  ('pair', only when that day is as new as the latest pH/°C); srcInfo {unit, n, note} shown under each box ("أسوأ تانك
+  T03 من 6", old readings amber). Feed trend: whole past days only (today never counted — workers record late), a day
+  with no record skipped (not 0), fasting days out, only tanks in the section now AND fed in both windows; needs ≥2 days
+  vs ≥3. Mortality: 3-day window ends today only if today's deaths are in; causes of those days → handlingShare (regex
+  DA_DOC_HANDLING) and o2dead3. Diagnose: a disease with no sign ticked on the fish is capped at "احتمال ضعيف", never
+  critical; TiLV no longer fires on sudden deaths + transfer when ≥60 % of the deaths were recorded as handling → card
+  'handling' instead; deaths recorded as low oxygen → 'o2cause' card (or a reason on the DO card); missing DO / °C / pH /
+  TAN / NO₂ listed (#doc-missing, and in the copied text). NOT changed (owner to decide): the app's general water alerts
+  label the ammonia box "NH₃" with free-NH₃ limits (0.02 / 0.05) although it holds TAN.
   SYSTEM VOLUME (owner 2026-12-03): salt / bicarbonate use the section's WHOLE water volume (tanks + sump + filters)
   saved per farm / section in synced 'daracqua_plan_v1_docvol' {farm:{sec:m³}} (💾 under the field, daDocSaveVol);
   without it the field holds the tanks only (ctx.tankVol) and the field + the dose rows warn the real amount is bigger.
