@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-03 FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-03 FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -154,6 +154,19 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   DONE (owner, 2026-11-26): SQL run, Worker + 3 secrets + cron set, notifications arrive with their text. daPushEnable names the failing step in the
   toast ([permission|service|subscribe|save]; "table not set up" for 42P01 / 404) and keeps window._daPushErr. Worker URL assumed
   farm-push.mohammedshehta86.workers.dev (change DA_PUSH_URL if different).
+- FREE AMMONIA (owner 2026-12-03; module `ammonia.js`, test `e2e_ammonia`). The farm's "ammonia" box holds TAN (mg/L N,
+  owner confirmed), nitrite = NO₂-N, fresh water. Before: labelled "NH₃" and compared with free-NH₃ limits → normal TAN
+  raised red alarms (and WQ_PARAMS warn/alarm for ammonia, nitrite, nitrate, turbidity were the wrong way round: values
+  BELOW the limit were flagged). Now: (1) view 'nh3-calc' (prod menu after ras-load; admin / engineer / manager only — the
+  worker page set is unchanged; workers see the live value on the weekly sheet): TAN·pH·°C → free NH₃-N, % free,
+  level, highest safe TAN (limit ÷ fraction), pH table, "fill from a section"; (2) weekly sheet: live free NH₃ under each
+  TAN box (#wqw-<i>-nh3) from that section's pH/°C of the day or the 3 before (daNH3Pair, highest of the day) — shown,
+  never saved; (3) alerts: generateAlerts + the WQ block of the wrapper use daNH3Status (free NH₃ vs per-farm nh3Warn /
+  nh3Crit, default 0.05 / 0.2, editable on the alert page st-nh3-* and the settings standards tab al-nh3w / al-amm;
+  added to DA_LIM_KEYS); no pH/°C near → TAN vs 2 / 4 (DA_NH3_TAN), said in the message. The wrapper now takes the
+  latest TAN of the last 10 days per unit (the weekly record was hidden behind the newer daily one). Old ammCrit /
+  ammWarn keys are no longer read for ammonia. Labels: TAN / NO₂-N in WQ_PARAMS, the weekly sheet, the dashboard, the
+  audit report. Same formula as the Farm Doctor (Emerson 1975).
 - AUDIT TRAIL REPORT "who recorded what and when" (owner 2026-12-03, ISO audit; module `audit_report.js`, test
   `e2e_auditreport`). View 'audit-report' (reports menu, right after paper-print; admin/engineer/manager only via a
   canAccessView wrapper; a button on the old 'audit-log' page links to it — VIEWS['audit-log'] is wrapped). For a period
