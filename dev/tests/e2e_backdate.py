@@ -1,4 +1,6 @@
 import os; os.environ['E2E_PORT'] = '8790'
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import synth_aqm as S
+SYN_FILE = S.site_overview()   # synthetic AquaManager export (the repo is public)
 from harness import *
 def wait_sync(pg): pg.wait_for_function('() => !!window._cloudSyncDone', timeout=10000); pg.wait_for_timeout(300)
 with sync_playwright() as p:
@@ -62,7 +64,7 @@ with sync_playwright() as p:
     check('B14 an old inconsistency does not block new valid entries', ok)
     # B13 imported tank: nothing before its opening balance
     pg.evaluate("show('farm-setup')"); pg.wait_for_timeout(300)
-    pg.set_input_files('#imp-file', '/mnt/user-data/uploads/2510.xls'); pg.wait_for_timeout(1200); pg.click('#imp-go'); pg.wait_for_timeout(2000)
+    pg.set_input_files('#imp-file', SYN_FILE); pg.wait_for_timeout(1200); pg.click('#imp-go'); pg.wait_for_timeout(2000)
     od = pg.evaluate("() => daUnitOpenDate('F2.S06T01')")
     ok, m = add({'id':'pre','type':'feeding','date':pg.evaluate(f"daAddDays('{od}',-1)"),'unit':'F2.S06T01','kg':5})
     check('B13 imported tank: entries before the opening balance refused (no double counting)', not ok and 'الرصيد الافتتاحي' in m, m[:160])

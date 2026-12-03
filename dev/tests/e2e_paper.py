@@ -1,13 +1,12 @@
-# The farm's OWN paper (FH1 feed log, no marks) read from a real photo through the feed sheet's 📷 button.
-# Needs the owner's photo in /mnt/user-data/uploads (like the 2510.xls suites).
+# The farm's OWN paper (FH1 feed log, no marks) read from a photo through the feed sheet's 📷 button — a SYNTHETIC photo
+# of the form filled with invented values (dev/forms/make_fh1_synthetic.py; the repo is public).
 import os, sys; os.environ['E2E_PORT'] = '8823'
 sys.path.insert(0, os.path.dirname(__file__))
 import harness
 harness.DEFAULT_UNITS[:] = [(f'F1.S{s:02d}T{t:02d}', 500, 100) for s in range(1, 13) for t in range(1, (7 if s == 6 else 5))]
 from harness import *
-from paper_truth import FH1_2026_10_31 as GT
-PHOTO = '/mnt/user-data/uploads/a49abf5f-98f1-4336-8d01-4837049e4404.jpg'
-if not os.path.exists(PHOTO): print('SKIP: photo not available'); sys.exit()
+from paper_truth import FH1_SYNTH as GT
+PHOTO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'fh1_synthetic.jpg')
 with sync_playwright() as p:
     BROWSER = p.chromium.launch(); harness_browser[0] = BROWSER
     sb = MockSB(); sb.add_user('admin@example.com', 'admin123', role='admin', uid='u-admin')

@@ -1,11 +1,11 @@
-# Feeding → AquaManager: names learned from the farm's AquaManager Excel, the day's rows in AquaManager's 8-column paste format.
+# Feeding → AquaManager: names learned from a SYNTHETIC AquaManager feeding Excel, the day's rows in AquaManager's 8-column paste format.
 import os, sys; os.environ['E2E_PORT'] = '8824'
 sys.path.insert(0, os.path.dirname(__file__))
 import harness
 harness.DEFAULT_UNITS[:] = [('F1.S01T01', 500, 300), ('F1.S01T02', 500, 300), ('F1.S06T01', 500, 20), ('F2.S16T01', 400, 500), ('F2.S16T02', 400, 500)]
 from harness import *
-XLS = '/mnt/user-data/uploads/2.xls'
-if not os.path.exists(XLS): print('SKIP: owner file not available'); sys.exit()
+import synth_aqm as S
+XLS = S.feeding()   # synthetic (the repo is public)
 with sync_playwright() as p:
     BROWSER = p.chromium.launch(); harness_browser[0] = BROWSER
     sb = MockSB(); sb.add_user('admin@example.com', 'admin123', role='admin', uid='u-admin')
@@ -23,10 +23,10 @@ with sync_playwright() as p:
     fc.value.set_files(XLS); pg.wait_for_timeout(1200)
     c = pg.evaluate("daAqxCfg()")
     check('X2 learned: AquaManager unit names (section 16 written with a dot), stores, feed names per pellet size', c['units'].get('F2.S16T01') == 'F2.S16.T01' and c['store'] == {'F1': 'Fish House 1', 'F2': 'Fish House 2'}
-          and c['feed']['F1'] == {'1': 'Maram 40% cp 1mm', '2': 'Maram 36% cp 2mm', '3': 'Maram 36% cp 3mm'} and 'ARASKO 44% cp POWDER' in c['feeds'], (c.get('store'), c.get('feed'), len(c.get('feeds', []))))
+          and c['feed']['F1'] == {'1': 'Test Feed 40% cp 1mm', '2': 'Test Feed 36% cp 2mm', '3': 'Test Feed 36% cp 3mm'} and 'Starter 44% cp POWDER' in c['feeds'], (c.get('store'), c.get('feed'), len(c.get('feeds', []))))
     rows = pg.evaluate("daAqxRows('F1', window._fs.date).rows")
     check('X3 the day in AquaManager\'s 8 columns: Unit / Batch / Store / Feed / Feed Batch Code / Qty / Feeder / Feeding Method',
-          rows == [['F1.S01T01', '', 'Fish House 1', 'Maram 36% cp 3mm', '', 4.8, '', ''], ['F1.S01T02', '', 'Fish House 1', 'Maram 36% cp 3mm', '', 4.4, '', ''], ['F1.S06T01', '', 'Fish House 1', 'Maram 40% cp 1mm', '', 1.2, '', '']], rows)
+          rows == [['F1.S01T01', '', 'Fish House 1', 'Test Feed 36% cp 3mm', '', 4.8, '', ''], ['F1.S01T02', '', 'Fish House 1', 'Test Feed 36% cp 3mm', '', 4.4, '', ''], ['F1.S06T01', '', 'Fish House 1', 'Test Feed 40% cp 1mm', '', 1.2, '', '']], rows)
     asked0 = []; pg.once('dialog', lambda d: (asked0.append(d.message), d.accept()))
     pg.click('#aqx-copy'); pg.wait_for_timeout(300)
     clip = pg.evaluate("navigator.clipboard.readText()")
@@ -52,9 +52,9 @@ with sync_playwright() as p:
     pg.fill('#aqx-mcause2', 'Disease'); pg.dispatch_event('#aqx-mcause2', 'change'); pg.wait_for_timeout(200)
     pg.click('#aqx-copy-m'); pg.wait_for_timeout(300); mc2 = pg.evaluate("navigator.clipboard.readText()").split('\r\n')
     check('X12b the cause follows the count like AquaManager: up to 100 → the usual one, above → the second (set once, never per tank)', any(l.endswith('\t3\tNatural') for l in mc2) and any(l.startswith('F2.S16.T01\t\t152\tDisease') for l in mc2), mc2)
-    pg.evaluate("document.querySelector('#aqx-card details').open = true"); pg.fill('#aqx-b3-F1', 'MAR-1MM-0925'); pg.evaluate("daAqxSaveNames()"); pg.wait_for_timeout(300)
+    pg.evaluate("document.querySelector('#aqx-card details').open = true"); pg.fill('#aqx-b3-F1', 'TF-1MM-0925'); pg.evaluate("daAqxSaveNames()"); pg.wait_for_timeout(300)
     pg.click('#aqx-copy'); pg.wait_for_timeout(300); bc = pg.evaluate("navigator.clipboard.readText()").split('\r\n')
-    check('X12c a Feed Batch code per size is copied with every row of that size (picks the stocked lot when two feeds share a name)', any(l.startswith('F1.S01T01') and '\tMAR-1MM-0925\t' in l for l in bc) and not any(l.startswith('F2.') and 'MAR-1MM' in l for l in bc), bc)
+    check('X12c a Feed Batch code per size is copied with every row of that size (picks the stocked lot when two feeds share a name)', any(l.startswith('F1.S01T01') and '\tTF-1MM-0925\t' in l for l in bc) and not any(l.startswith('F2.') and 'TF-1MM' in l for l in bc), bc)
     check('X13 each farm shown with its tanks / kg / dead; a farm not in AquaManager (F3) said so, not copied', 'F1' in per and 'F2' in per and 'F3' in per and 'مش في الأكوامانجر' in per and not any('F3' in l for l in allc), per)
     check('X8 after copying, the panel says so and names the next step in AquaManager', 'العلف اتنسخ الساعة' in content(pg) and 'Feeding' in content(pg))
     pg.fill(f"#fs-{ix['F1.S01T01']}-m0", '5'); pg.wait_for_timeout(100); pg.evaluate("daAqxOpen()"); pg.wait_for_timeout(100)

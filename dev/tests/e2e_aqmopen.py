@@ -1,8 +1,8 @@
 # The date an AquaManager opening balance stands at: chosen at import, or moved earlier afterwards, so days that were not
 # in AquaManager yet (yesterday's feed) can be recorded.
 import os, sys; os.environ['E2E_PORT'] = '8878'
-FILE = '/mnt/user-data/uploads/2510.xls'
-if not os.path.exists(FILE): print('SKIP: 2510.xls not available'); sys.exit()
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import synth_aqm as S
+FILE = S.site_overview()   # synthetic export (the repo is public)
 from harness import *
 with sync_playwright() as p:
     BROWSER = p.chromium.launch(); harness_browser[0] = BROWSER

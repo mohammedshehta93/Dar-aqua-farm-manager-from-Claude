@@ -1,7 +1,7 @@
 # Importing today's AquaManager Site Overview = the farm's picture: tanks not in the file (or with 0 fish) become empty.
 import os, sys; os.environ['E2E_PORT'] = '8874'
-FILE = '/mnt/user-data/uploads/2510.xls'
-if not os.path.exists(FILE): print('SKIP: 2510.xls not available'); sys.exit()
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import synth_aqm as S
+FILE = S.site_overview()   # synthetic export (the repo is public)
 import xlrd, openpyxl
 wb = xlrd.open_workbook(FILE); sh = wb.sheet_by_index(0)
 hdr_row = next(r for r in range(6) if any('unit start date' in str(sh.cell_value(r, c)).lower() for c in range(sh.ncols)))

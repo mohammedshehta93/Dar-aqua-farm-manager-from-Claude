@@ -4,7 +4,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 import harness
 harness.DEFAULT_UNITS[:] = [(f'F1.S{s:02d}T01', 500, 300) for s in range(1, 13)] + [('F2.S01T01', 500, 100)]
 from harness import *
-XLS = '/mnt/user-data/uploads/588.xls'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import synth_aqm as S
+XLS = S.site_measurements()   # synthetic (the repo is public)
 with sync_playwright() as p:
     BROWSER = p.chromium.launch(); harness_browser[0] = BROWSER
     sb = MockSB(); sb.add_user('admin@example.com', 'admin123', role='admin', uid='u-admin')

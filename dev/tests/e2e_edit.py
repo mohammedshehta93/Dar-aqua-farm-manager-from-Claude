@@ -1,4 +1,6 @@
 import os; os.environ['E2E_PORT'] = '8781'
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import synth_aqm as S
+SYN_FILE = S.site_overview()   # synthetic AquaManager export (the repo is public)
 from harness import *
 def wait_sync(pg): pg.wait_for_function('() => !!window._cloudSyncDone', timeout=10000); pg.wait_for_timeout(300)
 with sync_playwright() as p:
@@ -7,7 +9,7 @@ with sync_playwright() as p:
     sb.add_user('owner@example.com','admin123',role='admin',uid='u-admin'); sb.add_user('worker@example.com','work123',role='worker')
     ctx, pg = new_page(p, sb); login(pg,'owner@example.com','admin123'); wait_sync(pg)
     pg.evaluate("show('farm-setup')"); pg.wait_for_timeout(300)
-    pg.set_input_files('#imp-file', '/mnt/user-data/uploads/2510.xls'); pg.wait_for_timeout(1200); pg.click('#imp-go'); pg.wait_for_timeout(2200)
+    pg.set_input_files('#imp-file', SYN_FILE); pg.wait_for_timeout(1200); pg.click('#imp-go'); pg.wait_for_timeout(2200)
     # E1 mark broodstock + note from the units table button
     pg.click('button[onclick^="daOpenUnitEditor"][data-u="F1.S07T03"]'); pg.wait_for_timeout(300)
     check('E1 editor opens from units table', pg.is_visible('#unit-edit'))
@@ -23,9 +25,9 @@ with sync_playwright() as p:
     pg.evaluate("window._trUnit='F1.S07T03'; show('traceability')"); pg.wait_for_timeout(300)
     check('E3 traceability shows purpose + note', 'أمهات' in content(pg) and 'الوزن 3.5 كجم' in content(pg))
     # E4 correct a count
-    pg.evaluate("daOpenUnitEditor('F1.S01T01')"); pg.wait_for_timeout(200); pg.fill('#ue-fish', '800'); pg.click('#ue-save'); pg.wait_for_timeout(800)
+    pg.evaluate("daOpenUnitEditor('F1.S01T01')"); pg.wait_for_timeout(200); pg.fill('#ue-fish', '900'); pg.click('#ue-save'); pg.wait_for_timeout(800)
     r = pg.evaluate("() => { const L=_txLiveRows().find(x=>x.unit==='F1.S01T01'); const U=RAW.find(x=>x.unit==='F1.S01T01'); return {fish:L.fishNo, bio:Math.round(L.biomass*10)/10, open:U.open.fish, h:U.history.map(x=>x.f+':'+x.from+'→'+x.to)}; }")
-    check('E4 corrected count flows to live state + history', r['fish'] == 800 and r['bio'] == 220.0 and r['open'] == 800 and 'fishNo:791→800' in r['h'], r)
+    check('E4 corrected count flows to live state + history', r['fish'] == 900 and r['bio'] == 225.0 and r['open'] == 900 and 'fishNo:800→900' in r['h'], r)
     # E5/E6 edit a transaction with a reason
     pg.evaluate("addTX({id:'fx1',type:'feeding',date:daToday(),unit:'F1.S01T01',kg:2,feed:'3mm',_skipValidation:true}); window._trUnit='F1.S01T01'; show('traceability')"); pg.wait_for_timeout(300)
     pg.click('button[onclick^="daOpenTxEditor"][data-id="fx1"]'); pg.wait_for_timeout(200)
@@ -36,10 +38,10 @@ with sync_playwright() as p:
     check('E5 transaction edited with history + reason', t['kg'] == 3 and t['history'][0]['why'].startswith('غلط') and t['history'][0]['from'] == 2)
     check('E5 change synced to cloud', sb.tx['fx1']['data']['kg'] == 3)
     pg.evaluate("show('site-overview')"); pg.wait_for_timeout(300)
-    check('E5 cumulative feed updated (124.3 + 3 = 127.3)', '127.3' in content(pg))
+    check('E5 cumulative feed updated (130.5 + 3 = 133.5)', '133.5' in content(pg))
     # E8 RAS capacity from max feed
     pg.evaluate("show('ras-load')"); pg.wait_for_timeout(300); pg.evaluate('rasAddLoop()'); pg.wait_for_timeout(200)
-    pg.select_option('#rl-site-0', 'F2'); pg.fill('#rl-from-0', '1'); pg.fill('#rl-to-0', '16'); pg.fill('#rl-capf-0', '100'); pg.evaluate('rasSaveCfg()'); pg.wait_for_timeout(400)
+    pg.select_option('#rl-site-0', 'F2'); pg.fill('#rl-from-0', '1'); pg.fill('#rl-to-0', '10'); pg.fill('#rl-capf-0', '100'); pg.evaluate('rasSaveCfg()'); pg.wait_for_timeout(400)
     cap = pg.evaluate("() => daRasCompute(14).find(f=>f.farm==='F2' && f.loop).cap")
     check('E8 capacity from "max feed/day" (100 kg × 32% × 0.092 = 2,944 g TAN)', abs(cap - 2944) < 1, cap)
     pg._errs.clear()

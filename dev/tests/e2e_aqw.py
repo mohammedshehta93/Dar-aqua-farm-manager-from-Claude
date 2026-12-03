@@ -1,12 +1,12 @@
-# Testing log → AquaManager Site Measurements: names learned from the farm's export (588.xls), section inside the parameter
+# Testing log → AquaManager Site Measurements: names learned from a SYNTHETIC export in the farm's naming style, section inside the parameter
 # name, one temperature per house (average of the sections).
 import os, sys; os.environ['E2E_PORT'] = '8825'
 sys.path.insert(0, os.path.dirname(__file__))
 import harness
 harness.DEFAULT_UNITS[:] = [(f'F1.S{s:02d}T01', 500, 300) for s in range(1, 13)] + [('F2.S01T01', 500, 100), ('F2.S16T01', 400, 500)]
 from harness import *
-XLS = '/mnt/user-data/uploads/588.xls'
-if not os.path.exists(XLS): print('SKIP: owner file not available'); sys.exit()
+import synth_aqm as S
+XLS = S.site_measurements()   # synthetic (the repo is public)
 with sync_playwright() as p:
     BROWSER = p.chromium.launch(); harness_browser[0] = BROWSER
     sb = MockSB(); sb.add_user('admin@example.com', 'admin123', role='admin', uid='u-admin')
