@@ -20,7 +20,7 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.setItem(DA_FS_MODE_KEY, JSON.stringify({F1:'meals',F2:'meals'}))")   # these tests cover the per-meal entry mode
     # brand history: 2mm was "Maram 36% 2mm" on F1; empty tank F1.S02T02 (harvested out yesterday)
     pg.evaluate("""() => { addTX({id:'old-f',type:'feeding',unit:'F1.S01T01',date:daAddDays(daToday(),-3),kg:3,feed:'Maram 36% 2mm',_skipValidation:true});
-                         addTX({id:'hv',type:'harvesting',unit:'F1.S02T02',date:daAddDays(daToday(),-1),fishNo:704,kg:280,_skipValidation:true});
+                         addTX({id:'hv',type:'harvesting',unit:'F1.S02T02',date:daAddDays(daToday(),-1),fishNo:700,kg:280,_skipValidation:true});
                          localStorage.setItem(FEED_INV_KEY, JSON.stringify([{id:'p1',feedType:'Maram 36% 2mm',kg:100,date:daAddDays(daToday(),-10),txType:'purchase'}])); _invMemo={k:'',v:null}; }""")
     items = pg.evaluate("() => DA_NAV.find(g=>g.id==='entry').items.map(i=>i[0])")
     check('S1 "شيت العلف اليومي" first in the entry menu', items[0] == 'feed-sheet', items)
@@ -37,7 +37,7 @@ with sync_playwright() as p:
     check('S4 default product per size = last used on this farm', pg.input_value('#fs-prod-2') == 'Maram 36% 2mm', pg.input_value('#fs-prod-2'))
     off = pg.evaluate("() => { const i=window._fs.rows.find(r=>r.no.label==='2.2').i; return document.getElementById('fs-'+i+'-m0').disabled; }")
     check('S5 empty tank greyed out (no feed possible)', off)
-    check('S5 fish count after the last event day is the end-of-day count (was start-of-day)', pg.evaluate("daStateAt('F1.S02T02', daToday()).fish") == 0 and pg.evaluate("daStateAt('F1.S02T02', daAddDays(daToday(),-1)).fish") == 704)
+    check('S5 fish count after the last event day is the end-of-day count (was start-of-day)', pg.evaluate("daStateAt('F1.S02T02', daToday()).fish") == 0 and pg.evaluate("daStateAt('F1.S02T02', daAddDays(daToday(),-1)).fish") == 700)
     v = pg.evaluate("validateTX({type:'mortality',unit:'F1.S02T02',date:daToday(),count:5})")
     check('S5 validation now sees the tank is empty', v['level'] in ('block', 'warn'), v)
     fill(pg, '1.1', [2.5, 2.5, 2, ''], 2, 3); fill(pg, '1.2', [0.8, 0.7], 1)

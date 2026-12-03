@@ -8,24 +8,24 @@ with sync_playwright() as p:
     ctx, pg = new_page(p, sb)
     login(pg, 'admin@example.com', 'admin123'); pg.wait_for_function('() => !!window._cloudSyncDone', timeout=10000)
     pg.evaluate("""() => { const A=o=>addTX(Object.assign({_skipValidation:true},o)), d=n=>daAddDays(daToday(),-n);
-      A({id:'h1',type:'harvesting',unit:'F1.S01T01',date:d(40),fishNo:791,kg:300});
+      A({id:'h1',type:'harvesting',unit:'F1.S01T01',date:d(40),fishNo:800,kg:300});
       A({id:'st2',type:'stocking',unit:'F1.S01T01',date:d(20),fishNo:1000,avgWt:50,batch:'B2'});
       A({id:'f2',type:'feeding',unit:'F1.S01T01',date:d(15),kg:20,source:'sheet'});
       A({id:'m2',type:'mortality',unit:'F1.S01T01',date:d(10),count:10,source:'sheet'});
       A({id:'s2',type:'sampling',unit:'F1.S01T01',date:d(5),avgWt:80});
-      A({id:'h2',type:'harvesting',unit:'F1.S01T02',date:d(30),fishNo:835,kg:130});
-      A({id:'h3',type:'harvesting',unit:'F1.S01T03',date:d(2),fishNo:980,kg:110}); }""")
+      A({id:'h2',type:'harvesting',unit:'F1.S01T02',date:d(30),fishNo:850,kg:130});
+      A({id:'h3',type:'harvesting',unit:'F1.S01T03',date:d(2),fishNo:943,kg:110}); }""")
     pg.wait_for_timeout(300)
     items = pg.evaluate("() => DA_NAV.find(g=>g.id==='home').items.map(i=>i[0])")
     check('C1 no separate page: the dated view lives in Site Overview', 'site-overview' in items and 'tank-cycles' not in items, items)
     cs = pg.evaluate("daUnitCycles('F1.S01T01')")
-    check('C2 cycles derived from the records: harvest closed #1, stocking opened #2', len(cs) == 2 and cs[0]['end'] == pg.evaluate("daAddDays(daToday(),-40)") and cs[0]['endBy'] == 'حصاد' and cs[0]['fish0'] == 791
+    check('C2 cycles derived from the records: harvest closed #1, stocking opened #2', len(cs) == 2 and cs[0]['end'] == pg.evaluate("daAddDays(daToday(),-40)") and cs[0]['endBy'] == 'حصاد' and cs[0]['fish0'] == 800
           and cs[1]['how'] == 'تخزين' and cs[1]['batch'] == 'B2' and cs[1]['end'] is None and cs[1]['fish1'] == 990 and cs[1]['feed'] == 20, cs)
     d50 = pg.evaluate("daAddDays(daToday(),-50)")
     row_of = lambda u: pg.evaluate(f"(() => {{ const tr=document.querySelector('#ov-t tr[data-u=\"{u}\"]'); return tr && [...tr.cells].map(c=>c.textContent); }})()")
     pg.evaluate(f"window._ov={{date:'{d50}'}}; farmFilter='F1'; show('site-overview')"); pg.wait_for_timeout(300)
     row = row_of('F1.S01T02')
-    check('C3 Site Overview back 50 days: a tank that is empty today is listed with the fish it had then', row and row[2] == '835', row)
+    check('C3 Site Overview back 50 days: a tank that is empty today is listed with the fish it had then', row and row[2] == '850', row)
     check('C3 the page says it is showing a past day', 'المزرعة يوم' in content(pg))
     pg.evaluate("window._ov={date:daToday()}; show('site-overview',true)"); pg.wait_for_timeout(300)
     check('C4 today the same tank is not listed (empty), like AquaManager', row_of('F1.S01T02') is None)

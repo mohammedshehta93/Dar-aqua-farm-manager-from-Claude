@@ -15,10 +15,10 @@ with sync_playwright() as p:
     ctx_pick(pg, '#content .card:has(#rg-t)', 'سجل جديد')
     check('R1 right-click on the table → new record form', pg.evaluate("!!document.getElementById('rf-from')"))
     pg.fill('#rf-date', d); pg.select_option('#rf-from', 'F1.S02T01'); pg.wait_for_timeout(100)
-    check('R2 form shows how many fish the source has that day', '881' in pg.inner_text('#rf-avail'), pg.inner_text('#rf-avail'))
+    check('R2 form shows how many fish the source has that day', '900' in pg.inner_text('#rf-avail'), pg.inner_text('#rf-avail'))
     pg.select_option('#rf-d0-u', 'F1.S01T01'); pg.fill('#rf-d0-n', '300'); pg.fill('#rf-d0-w', '80'); pg.wait_for_timeout(100)
     ba = [pg.inner_text(f'#rf-d0-{k}') for k in ('fb', 'wb', 'fa')] + [pg.get_attribute('#rf-d0-nw', 'placeholder'), pg.inner_text('#rf-d0-wa')]
-    check('R2b destination before / after: 791 fish @275 g + 300 @80 g → 1,091 fish @221.38 g (suggested, editable), flagged as a big size mix', ba[:4] == ['791', '275.00', '1,091', '221.38'] and '⚠️' in ba[4], ba)
+    check('R2b destination before / after: 800 fish @250 g + 300 @80 g → 1,100 fish @203.64 g (suggested, editable), flagged as a big size mix', ba[:4] == ['800', '250.00', '1,100', '203.64'] and '⚠️' in ba[4], ba)
     pg.click('text=➕ تانك تاني'); pg.select_option('#rf-d1-u', 'F1.S01T02'); pg.fill('#rf-d1-n', '200'); pg.fill('#rf-d1-w', '70')
     pg.click('#rf-save'); pg.wait_for_timeout(500)
     rows = pg.evaluate("window._rgtrans.rows.map(r=>({from:r.from,to:r.to,fish:r.fish,batch:r.batch,n:r.ids.length}))")
@@ -29,7 +29,7 @@ with sync_playwright() as p:
     pg.click('#rg-new'); pg.fill('#rf-date', pg.evaluate("daAddDays(daToday(),-40)")); pg.select_option('#rf-from', 'F1.S01T03'); pg.select_option('#rf-d0-u', 'F1.S02T02'); pg.fill('#rf-d0-n', '10'); pg.click('#rf-save'); pg.wait_for_timeout(400)
     check('R3b a record dated before the period widens it, so it never seems lost', pg.evaluate("window._rgtrans.from") == pg.evaluate("daAddDays(daToday(),-40)") and pg.evaluate("window._rgtrans.rows.length") == 2)
     pg.evaluate("(() => { const r=window._rgtrans.rows.find(x=>x.from==='F1.S01T03'); r.ids.forEach(id=>deleteTX(id)); window._rgtrans={}; show('tx-transfer',true); })()"); pg.wait_for_timeout(200)
-    check('R4 stock moved in both engines', pg.evaluate("(_txLiveRows().find(r=>r.unit==='F1.S02T01')||{}).fishNo") == 381)
+    check('R4 stock moved in both engines', pg.evaluate("(_txLiveRows().find(r=>r.unit==='F1.S02T01')||{}).fishNo") == 400)
     # too many fish → refused
     pg.click('#rg-new'); pg.fill('#rf-date', d); pg.select_option('#rf-from', 'F1.S02T01'); pg.select_option('#rf-d0-u', 'F1.S01T03'); pg.fill('#rf-d0-n', '9999')
     msg = []; pg.once('dialog', lambda dl: (msg.append(dl.message), dl.accept())); pg.click('#rf-save'); pg.wait_for_timeout(300)
@@ -70,7 +70,7 @@ with sync_playwright() as p:
     pg.click('#rg-new'); pg.fill('#rf-date', d); pg.select_option('#rf-unit', 'F1.S02T02'); pg.fill('#rf-c0-n', '690'); pg.fill('#rf-c0-kg', '270'); pg.check('#rf-close'); pg.wait_for_timeout(100)
     info = pg.inner_text('#rf-closeinfo'); pg.click('#rf-save'); pg.wait_for_timeout(400)
     check('R10c a harvest that empties the tank saves the harvest average as a sample (Is Sampling)', pg.evaluate("getTX().some(t=>t.type==='sampling'&&t.unit==='F1.S02T02'&&t.link&&!t.deleted)"))
-    check('R10b Close Unit: the remainder (704 − 690 = 14) is saved as an adjustment and the tank is empty', '14' in info and pg.evaluate("(_txLiveRows().find(r=>r.unit==='F1.S02T02')||{}).fishNo") == 0 and pg.evaluate("getTX().some(t=>t.type==='adjustment'&&t.unit==='F1.S02T02'&&t.count===14&&t.source==='close')"), info)
+    check('R10b Close Unit: the remainder (700 − 690 = 10) is saved as an adjustment and the tank is empty', '10' in info and pg.evaluate("(_txLiveRows().find(r=>r.unit==='F1.S02T02')||{}).fishNo") == 0 and pg.evaluate("getTX().some(t=>t.type==='adjustment'&&t.unit==='F1.S02T02'&&t.count===10&&t.source==='close')"), info)
     with pg.expect_download() as dl:
         pg.evaluate("window._rgtrans={from:'" + d + "'}; show('tx-transfer'); daRegExcel('trans')")
     check('R11 Excel export of the list', dl.value.suggested_filename.startswith('Transfer_'), dl.value.suggested_filename)

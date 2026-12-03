@@ -11,11 +11,11 @@ with sync_playwright() as p:
     login(pg, 'admin@example.com', 'admin123'); pg.wait_for_function('() => !!window._cloudSyncDone', timeout=10000)
     # D1 = today-35, D2 = today-21 (14-day period)
     pg.evaluate("""() => { const D1 = daAddDays(daToday(), -35), D2 = daAddDays(D1, 14), A = o => addTX(Object.assign({_skipValidation:true}, o));
-      // F1.S02T01: 881 fish, 80g → 160g, 9 kg/day, 81 dead mid-period
+      // F1.S02T01: 900 fish, 80g → 160g, 9 kg/day, 100 dead mid-period
       A({id:'a-s1',type:'sampling',unit:'F1.S02T01',date:D1,avgWt:80}); A({id:'a-s2',type:'sampling',unit:'F1.S02T01',date:D2,avgWt:160});
       for(let i=1;i<=14;i++) A({id:'a-f'+i,type:'feeding',unit:'F1.S02T01',date:daAddDays(D1,i),kg:9,feed:'2mm'});
-      A({id:'a-m',type:'mortality',unit:'F1.S02T01',date:daAddDays(D1,7),count:81,cause:'مرض'});
-      // F1.S02T02: 704 fish, 400g → 460g, 4.5 kg/day, partial harvest 200 fish / 90 kg
+      A({id:'a-m',type:'mortality',unit:'F1.S02T01',date:daAddDays(D1,7),count:100,cause:'مرض'});
+      // F1.S02T02: 700 fish, 400g → 460g, 4.5 kg/day, partial harvest 200 fish / 90 kg
       A({id:'b-s1',type:'sampling',unit:'F1.S02T02',date:D1,avgWt:400}); A({id:'b-s2',type:'sampling',unit:'F1.S02T02',date:D2,avgWt:460});
       for(let i=1;i<=14;i++) A({id:'b-f'+i,type:'feeding',unit:'F1.S02T02',date:daAddDays(D1,i),kg:4.5,feed:'3mm'});
       A({id:'b-h',type:'harvesting',unit:'F1.S02T02',date:daAddDays(D1,10),fishNo:200,kg:90});
@@ -28,12 +28,12 @@ with sync_playwright() as p:
     a = next((x for x in per if x['unit'] == 'F1.S02T01'), None)
     b = next((x for x in per if x['unit'] == 'F1.S02T02'), None)
     c = next((x for x in per if x['unit'] == 'F1.S01T03'), None)
-    # hand calc A: B1=881*.08=70.48, B2=800*.16=128, dead valued at 120g → 9.72 kg
-    gA = 128 - 70.48 + 9.72; check('F1 mortality-credited gain (dead fish at interpolated weight)', a and close(a['gain'], gA), a)
-    check('F1 biological FCR = 126 / 67.24', a and close(a['fcr'], 126 / gA), a)
-    check('F1 economic FCR excludes dead fish', a and close(a['efcr'], 126 / (128 - 70.48)), a)
+    # hand calc A: B1=900*.08=72, B2=800*.16=128, dead valued at 120g → 12 kg
+    gA = 128 - 72 + 12; check('F1 mortality-credited gain (dead fish at interpolated weight)', a and close(a['gain'], gA), a)
+    check('F1 biological FCR = 126 / 68', a and close(a['fcr'], 126 / gA), a)
+    check('F1 economic FCR excludes dead fish', a and close(a['efcr'], 126 / (128 - 72)), a)
     check('F1 stage from mid-weight 120g → 2mm band', a and a['stage'] == 1, a)
-    gB = 504 * .46 - 704 * .4 + 90; check('F2 partial harvest counted at its real weight', b and close(b['gain'], gB) and close(b['fcr'], 63 / gB), b)
+    gB = 500 * .46 - 700 * .4 + 90; check('F2 partial harvest counted at its real weight', b and close(b['gain'], gB) and close(b['fcr'], 63 / gB), b)
     check('F2 mid-weight 430g → 3mm band', b and b['stage'] == 2, b)
     iss = pg.evaluate("() => { const st=daFcrStages(); const p=daAllPeriods().find(p=>p.unit==='F1.S01T03'&&p.feed>0); return daPeriodIssue(p, st); }")
     check('F3 period with feed on 3/14 days is excluded', c and iss and iss.get('drop') is True, iss)

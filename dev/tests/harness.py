@@ -16,7 +16,7 @@ srv.allow_reuse_address = True
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 # ── mock Supabase (multi-farm, with RLS-equivalent isolation) ──
-DEFAULT_UNITS = [('F1.S01T01',791,275),('F1.S01T02',835,160),('F1.S01T03',987,110),('F1.S02T01',881,75),('F1.S02T02',704,395),('F2.S01T01',1000,40)]
+DEFAULT_UNITS = [('F1.S01T01',800,250),('F1.S01T02',850,150),('F1.S01T03',950,100),('F1.S02T01',900,80),('F1.S02T02',700,400),('F2.S01T01',1000,40)]   # synthetic (the repo is public)
 ALL_SB = []
 class MockSB:
     def __init__(self, profiles_table=True):

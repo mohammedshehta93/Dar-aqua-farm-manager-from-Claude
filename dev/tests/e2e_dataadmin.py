@@ -51,6 +51,11 @@ with sync_playwright() as p:
     check('D7 the worker\'s phone (had ' + str(old_w) + ' feed records) wiped its old copy by itself', old_w > 0 and pw.evaluate("getTX().filter(t=>t.type==='feeding').length") == 0)
     # restore from the backup file
     pa.evaluate("show('data-admin')"); pa.wait_for_timeout(300)
+    answers[:] = [NAME, 'wrong-pass']
+    with pa.expect_file_chooser() as fc: pa.click('#da-restore')
+    fc.value.set_files(dl.value.path()); pa.wait_for_timeout(2500)
+    check('D18 restore asks for the farm name and the password — a wrong password restores nothing', n_cloud() == 0, n_cloud())
+    answers[:] = [NAME, 'admin123']
     with pa.expect_file_chooser() as fc: pa.click('#da-restore')
     fc.value.set_files(dl.value.path()); pa.wait_for_timeout(3500); pa.wait_for_function('() => !!window._cloudSyncDone', timeout=15000); pa.wait_for_timeout(800)
     check('D8 restore from the file: the records are back in the cloud and on the device', n_cloud() >= 6 and pa.evaluate("getTX().filter(t=>t.type==='feeding').length") == 3, n_cloud())
@@ -64,7 +69,7 @@ with sync_playwright() as p:
     check('D10 the archive is listed with its name', 'موسم تجربة' in pa.inner_text('#da-arch-list'))
     data = json.loads(gzip.decompress(STORE[keys[0]]).decode('utf-8'))
     check('D11 the archive holds the season (records + tanks)', len(data['tx']) >= 6 and len(data['units']) == 3)
-    answers[:] = [None]
+    answers[:] = [NAME, 'admin123']
     pa.click('#da-arch-list button:has-text("رجّعه")'); pa.wait_for_timeout(3500); pa.wait_for_function('() => !!window._cloudSyncDone', timeout=15000)
     check('D12 the archive can be brought back', n_cloud() >= 6)
     # a phone that was offline holds a record made BEFORE a reset: when it comes back it must see the mark first and never upload it
