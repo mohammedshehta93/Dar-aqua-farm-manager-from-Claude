@@ -54,10 +54,10 @@ with sync_playwright() as p:
     check('C7 harvested out and restocked the SAME day → old cycle closed, new one opened (not merged)', len(c1) == 3 and c1[1]['end'] and c1[1]['endBy'] == 'حصاد' and c1[2]['batch'] == 'B4' and c1[2]['fish0'] == 2000, c1[1:])
     # entry sheets follow the date too
     pg.evaluate(f"window._fs={{farm:'F1',date:'{d50}'}}; show('feed-sheet')"); pg.wait_for_timeout(300)
-    off_then = pg.evaluate("(() => { const r=window._fs.rows.find(x=>x.unit==='F1.S01T02'); return document.getElementById('fs-'+r.i+'-m0').disabled; })()")
+    off_then = pg.evaluate("(() => { const r=window._fs.rows.find(x=>x.unit==='F1.S01T02'); return document.getElementById('fs-'+r.i+'-m0').closest('tr').classList.contains('fs-off'); })()")
     pg.evaluate("window._fs.date=daToday(); show('feed-sheet',true)"); pg.wait_for_timeout(300)
-    off_now = pg.evaluate("(() => { const r=window._fs.rows.find(x=>x.unit==='F1.S01T02'); return document.getElementById('fs-'+r.i+'-m0').disabled; })()")
-    check('C8 feed sheet on a past date opens the tanks that had fish then (closed today)', off_then is False and off_now is True, (off_then, off_now))
+    off_now = pg.evaluate("(() => { const r=window._fs.rows.find(x=>x.unit==='F1.S01T02'); return document.getElementById('fs-'+r.i+'-m0').closest('tr').classList.contains('fs-off'); })()")
+    check('C8 feed sheet on a past date shows the tanks that had fish then as normal, and marks them empty today (rows stay open — e2e_emptyreview)', off_then is False and off_now is True, (off_then, off_now))
     check('C9 no page errors', not pg._errs, pg._errs)
     ctx.close()
     fails = [r for r in RESULTS if not r[1]]
