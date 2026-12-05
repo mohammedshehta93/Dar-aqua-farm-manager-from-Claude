@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-05 UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -641,6 +641,12 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   English: phrase list + regex rules applied by a MutationObserver (text, placeholder, title) + alert/confirm when
   !isAr; worker guide written in English; language remembered (localStorage da_lang). Covers worker screens only —
   office pages may still show Arabic. Adding a worker-visible Arabic string? add it to DA_EN / DA_EN_RULES.
+- UPDATE NOTICE ONLY ON REAL CHANGES (owner 2026-12-05: the "new version" notice came with no upload). GitHub Pages
+  changes the page's ETag / Last-Modified on its own (CDN servers, rebuilds). daCheckUpdate (and mobile_ui's
+  daStaleCheck) now call daUpdReal() when the tag/date moves: one GET of the page, DOMParser, compare daPageSig (hash +
+  length of the largest inline script + the first <head> style) with the running page's; same → no notice and _verTag
+  takes the new tag; any error → notice as before. daShowUpdateBanner itself is unchanged (tests call it directly).
+  e2e_sync Y11 = date-only change → nothing; Y10 = served page with a changed script (page.route) → update applies.
 - PHONE + UPDATES (owner 2026-11-08; module `mobile_ui.js`, test `e2e_mobile` at 390×844): body.da-out (not logged in)
   hides farm picker / back / user chip / connection; ≤560 px header = one compact row. Updates: daShowUpdateBanner now
   reloads by itself when daUpdateSafe() (no dirty tab, empty offline queue, not typing), else banner "احفظ شغلك…" and a
