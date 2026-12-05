@@ -11302,7 +11302,7 @@ async function daCheckUpdate(){
     var tag = r.headers.get('ETag') || r.headers.get('Last-Modified') || '';
     if(!tag) return;
     if(_verTag === null){ _verTag = tag; return; }
-    if(tag !== _verTag) daShowUpdateBanner();
+    if(tag !== _verTag){ if(typeof daUpdReal !== 'function' || await daUpdReal()) daShowUpdateBanner(); else _verTag = tag; }   // only a real content change (owner 2026-12-05)
   }catch(e){}
 }
 function daShowUpdateBanner(){
@@ -15068,9 +15068,26 @@ function daApplyUpdateWhenSafe(){
   if(daUpdateSafe()){ toast('🔄 بيتحدث لآخر نسخة...'); setTimeout(function(){ location.reload(); }, 1200); return true; }
   return false;
 }
+// owner 2026-12-05: the "new version" notice came without any upload — GitHub Pages changes a page's date / ETag on its
+// own (CDN servers, rebuilds). Now a changed date only makes the app download the page once and compare its CONTENT
+// (the app's script + its main stylesheet) with the one running; same content → no notice, no reload. Read-only.
+var _daPageSig0 = null;
+function daPageSig(doc){
+  var big = ''; Array.prototype.forEach.call(doc.querySelectorAll('script:not([src])'), function(x){ var t = x.textContent || ''; if(t.length > big.length) big = t; });
+  var st = doc.querySelector('head style');
+  return daHash(big) + ':' + big.length + '|' + daHash(st ? st.textContent || '' : '');
+}
+async function daUpdReal(){   // true = the page on the server really differs; anything unclear → true (as before)
+  try{
+    if(_daPageSig0 === null) _daPageSig0 = daPageSig(document);
+    var r = await fetch(location.href.split('#')[0], {cache:'no-store'}); if(!r.ok) return true;
+    var doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+    return daPageSig(doc) !== _daPageSig0;
+  }catch(e){ return true; }
+}
 async function daStaleCheck(){   // the page itself came from a stale cache?
   try{ var r = await fetch(location.href.split('#')[0], {method:'HEAD', cache:'no-store'}), lm = r.headers.get('Last-Modified'); if(!lm) return;
-    var server = new Date(lm), mine = new Date(document.lastModified); if(!isNaN(server) && !isNaN(mine) && server - mine > 60000) daShowUpdateBanner(); }catch(e){}
+    var server = new Date(lm), mine = new Date(document.lastModified); if(!isNaN(server) && !isNaN(mine) && server - mine > 60000 && await daUpdReal()) daShowUpdateBanner(); }catch(e){}
 }
 if(!window._daMobileWrapped){
   window._daMobileWrapped = true;
