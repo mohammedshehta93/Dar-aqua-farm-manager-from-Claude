@@ -33,7 +33,7 @@ function daPpRev(kind, farm){
   return all[kind === 'wq' ? 'rev:wq' : 'rev:feed'] || (kind === 'wq' ? 'AQU-LG-25-01-01' : 'AQU-FR-25-01-07');
 }
 // the testing forms: columns, criteria (as printed on the farm's forms), header lines, sections
-var DA_PP_WQW = [['ammonia', 'NH₃ (mg/L)', 'NH₃: < 0.5', 2, function(v){ return v >= 0.5; }], ['nitrite', 'NO₂ (mg/L)', 'NO₂: < 0.3', 2, function(v){ return v >= 0.3; }],
+var DA_PP_WQW = [['ammonia', 'NH₃ free (mg/L)', 'Free NH₃: < 0.5', 2, function(v){ return v >= 0.5; }], ['nitrite', 'NO₂ (mg/L)', 'NO₂: < 0.3', 2, function(v){ return v >= 0.3; }],
   ['nitrate', 'NO₃ (mg/L)', 'NO₃: < 50', 1, function(v){ return v >= 50; }], ['alkalinity', 'Alkalinity (mg/L)', 'Alkalinity: 80–150', 1, function(v){ return v < 80 || v > 150; }]];
 function daPpHasAlk(farm){ return getTX().some(function(t){ var u = String(t.unit || ''); return !t.deleted && t.type === 'water_quality' && (u === farm || u.indexOf(farm + '.') === 0) && daPpNum(t.alkalinity) !== null; }); }
 function daPpNurseryFarms(farm){ var n = typeof daCmpIsNursery === 'function' ? daFarms().filter(daCmpIsNursery) : []; return n.length ? n : [farm]; }
@@ -53,7 +53,7 @@ function daPpSpec(st, kind){
     isBad:nur ? function(v){ return D.some(function(f){ return v[f.k] !== null && f.bad(v[f.k]); }); } : function(v){ return daWqIssues(v, lim).length > 0; }};
 }
 function daPpSecLabel(S, sec){ return S.full ? sec : 'S-' + ('0' + daSecNo(sec)).slice(-2); }
-function daPpOk(S, r){ var v = {}, any = false; S.fields.forEach(function(f){ v[f.k] = daPpNum(r[f.k]); if(v[f.k] !== null) any = true; }); return any ? (S.isBad(v) ? '✘' : '✔') : ''; }
+function daPpOk(S, r){ var v = {}, any = false; S.fields.forEach(function(f){ v[f.k] = daPpNum(r[f.k]); if(v[f.k] !== null) any = true; }); var ok = any ? (S.isBad(v) ? '✘' : '✔') : (r.noFree ? '?' : ''); return ok === '✔' && r.noFree && daPpNum(r.ammonia) === null ? '?' : ok; }   // '?': free NH₃ unknown (no pH/°C)
 function daPpTitle(st){ return st.kind === 'feed' ? 'Fish Feed Log' : (st.S || daPpSpec(st)).title; }
 function daPpHouse(farm){ var c = daPpCfg(), t = c.titles && c.titles[farm]; if(t) return t; var s = daSites()[farm]; return (s && s.name) || farm; }
 function daPpCompany(){ return daPpCfg().company || (daPpIsDA() ? 'Dar Aqua Agriculture' : daFarmName()); }
@@ -165,6 +165,17 @@ function daPpFeedDay(farm, date, I, L){
   day.rev = ''; day.app = '';
   return day;
 }
+// Weekly log: the worker writes TOTAL ammonia (TAN); the form's NH₃ column is the toxic FREE ammonia (owner, 2026-12-05).
+// Worked out from the section's pH and °C of that day (or the 3 days before — same rule as the alerts, daNH3Pair).
+// No pH/°C → the cell stays empty and the note says the TAN, so a total is never printed or judged as free ammonia.
+function daPpFreeNH3(r, sec, date, pick){
+  var tan = daPpNum(r.ammonia); r.tan = r.ammonia; if(tan === null || typeof daNH3Pair !== 'function') return;
+  var own = pick.filter(function(t){ return daPpNum(t.ph) !== null && daPpNum(t.temp) !== null; })[0] || {};
+  var pr = daNH3Pair(sec, date, own.ph, own.temp, 'section'), c = daNH3Calc(tan, pr.ph, pr.temp);
+  if(c){ r.ammonia = c.nh3 > 0 && c.nh3 < 0.001 ? '<0.001' : String(+c.nh3.toFixed(3)); return; }
+  r.ammonia = ''; r.noFree = true;
+  r.notes = ['TAN ' + r.tan + ' — no pH/°C to work out free NH₃'].concat(r.notes ? [r.notes] : []).join(' · ');
+}
 function daPpWqDay(st, date, I){
   var S = st.S, d = I[date] || {feed:{}, mort:{}, wq:[]}, keys = S.fields.map(function(f){ return f.k; });
   var day = {date:date, kind:S.kind, has:false, rows:{}, time:'', tech:'', checked:'', verified:'', fields:keys}, tk = '';
@@ -175,6 +186,7 @@ function daPpWqDay(st, date, I){
     var r = {notes:pick.map(function(t){ return t.notes || ''; }).filter(Boolean).join(' · ')};
     S.fields.forEach(function(f){ var v = pick.map(function(t){ return daPpNum(t[f.k]); }).filter(function(x){ return x !== null; });
       r[f.k] = v.length ? String(+(v.reduce(function(a, b){ return a + b; }, 0) / v.length).toFixed(f.dp)) : ''; });
+    if(S.kind === 'wqw' && r.ammonia !== '') daPpFreeNH3(r, sec, date, pick);
     if(pick.length) day.has = true;
     pick.forEach(function(t){ if(!day.time && t.time) day.time = t.time; if(!tk && t.tech) tk = t.tech; if(!day.tech && (t.tech || t.byName)) day.tech = t.tech || t.byName; });
     r.o = {}; keys.concat(['notes']).forEach(function(k){ r.o[k] = r[k]; }); day.rows[sec] = r;
