@@ -18267,7 +18267,34 @@ var DA_PP_LOGO_DA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAAC0CAMAA
 function daPpIsDA(){ return /dar\s*aqua/i.test(daFarmName() || ''); }
 function daPpLogo(){ var l = daPpCfg().logo; if(l === 'none') return ''; return l || (daPpIsDA() ? DA_PP_LOGO_DA : ''); }
 function daPpCfg(){ var p = daSheetCfgAll()['print']; return p && typeof p === 'object' ? p : {}; }
-function daPpRev(kind){ return daSheetCfgAll()[kind === 'wq' ? 'rev:wq' : 'rev:feed'] || (kind === 'wq' ? 'AQU-LG-25-01-01' : 'AQU-FR-25-01-07'); }
+function daPpRev(kind, farm){
+  var all = daSheetCfgAll();
+  if(kind === 'wqw'){ var f = farm || (window._pp || {}).farm || '', hs = daPpHouse(f); return all['rev:wqw:' + f] || (/(^|\D)2(\D|$)/.test(hs) ? 'AQU-FR-25-01-01' : /(^|\D)1(\D|$)/.test(hs) ? 'AQU-FR-25-01-02' : ''); }
+  if(kind === 'nwq') return all['rev:nwq'] || 'AQU-LG-25-01-01';
+  return all[kind === 'wq' ? 'rev:wq' : 'rev:feed'] || (kind === 'wq' ? 'AQU-LG-25-01-01' : 'AQU-FR-25-01-07');
+}
+function daPpTitle(st){ return st.kind === 'feed' ? 'Fish Feed Log' : (st.S || daPpSpec(st)).title; }
+function daPpOk(S, r){ var v = {}, any = false; S.fields.forEach(function(f){ v[f.k] = daPpNum(r[f.k]); if(v[f.k] !== null) any = true; }); return any ? (S.isBad(v) ? '✘' : '✔') : ''; }
+function daPpSecLabel(S, sec){ return S.full ? sec : 'S-' + ('0' + daSecNo(sec)).slice(-2); }
+function daPpSpec(st, kind){
+  kind = kind || st.kind;
+  if(kind === 'wqw'){
+    var F = DA_PP_WQW.filter(function(f){ return f[0] !== 'alkalinity' || daPpHasAlk(st.farm); }).map(function(f){ return {k:f[0], h:f[1], crit:f[2], dp:f[3], bad:f[4]}; });
+    return {kind:kind, title:'Fish House Weekly Testing Log', house:daPpHouse(st.farm), meta:['tech', 'time'], own:'wn-', fields:F, secs:daWqSections(st.farm),
+      isBad:function(v){ return F.some(function(f){ return v[f.k] !== null && f.bad(v[f.k]); }); }};
+  }
+  var nur = kind === 'nwq', lim = nur ? {tempLo:21, tempHi:32, phMin:6, phMax:8, doCrit:4} : daWqLimits(st.farm);
+  var D = [{k:'temp', h:'Temp (°C)', crit:'Temp: ' + lim.tempLo + '–' + lim.tempHi + ' °C', dp:1, bad:function(v){ return v < lim.tempLo || v > lim.tempHi; }},
+    {k:'ph', h:'pH', crit:'pH: ' + lim.phMin + '–' + lim.phMax, dp:2, bad:function(v){ return v < lim.phMin || v > lim.phMax; }},
+    {k:'do', h:'DO (mg/L)', crit:'DO: > ' + lim.doCrit + ' mg/L', dp:2, bad:function(v){ return v <= lim.doCrit; }}];
+  return {kind:kind, title:nur ? 'Nursery Daily Testing Log' : 'Fish House Daily Testing Log', house:nur ? 'Fish Nursery' : daPpHouse(st.farm), meta:['time'], own:'ws-', full:nur, fields:D,
+    secs:nur ? daPpNurseryFarms(st.farm).reduce(function(a, f){ return a.concat(daWqSections(f)); }, []) : daWqSections(st.farm),
+    isBad:nur ? function(v){ return D.some(function(f){ return v[f.k] !== null && f.bad(v[f.k]); }); } : function(v){ return daWqIssues(v, lim).length > 0; }};
+}
+function daPpNurseryFarms(farm){ var n = typeof daCmpIsNursery === 'function' ? daFarms().filter(daCmpIsNursery) : []; return n.length ? n : [farm]; }
+var DA_PP_WQW = [['ammonia', 'NH₃ (mg/L)', 'NH₃: < 0.5', 2, function(v){ return v >= 0.5; }], ['nitrite', 'NO₂ (mg/L)', 'NO₂: < 0.3', 2, function(v){ return v >= 0.3; }],
+  ['nitrate', 'NO₃ (mg/L)', 'NO₃: < 50', 1, function(v){ return v >= 50; }], ['alkalinity', 'Alkalinity (mg/L)', 'Alkalinity: 80–150', 1, function(v){ return v < 80 || v > 150; }]];
+function daPpHasAlk(farm){ return getTX().some(function(t){ var u = String(t.unit || ''); return !t.deleted && t.type === 'water_quality' && (u === farm || u.indexOf(farm + '.') === 0) && daPpNum(t.alkalinity) !== null; }); }
 function daPpHouse(farm){ var c = daPpCfg(), t = c.titles && c.titles[farm]; if(t) return t; var s = daSites()[farm]; return (s && s.name) || farm; }
 function daPpCompany(){ return daPpCfg().company || (daPpIsDA() ? 'Dar Aqua Agriculture' : daFarmName()); }
 function daPpDates(from, to){ var o = [], d = from; while(d <= to && o.length <= DA_PP_MAXDAYS){ o.push(d); d = daAddDays(d, 1); } return o; }
@@ -18375,26 +18402,32 @@ function daPpFeedDay(farm, date, I, L){
   day.rev = ''; day.app = '';
   return day;
 }
-function daPpWqDay(farm, date, I){
-  var d = I[date] || {feed:{}, mort:{}, wq:[]}, secs = daWqSections(farm), day = {date:date, kind:'wq', has:false, rows:{}, time:'', checked:'', verified:''};
-  secs.forEach(function(sec){
-    var own = d.wq.filter(function(t){ return t.id === 'ws-' + sec + '-' + date; })[0];
-    var pick = own ? [own] : d.wq.filter(function(t){ return t.unit === sec || daSecOf(t.unit) === sec; });
-    var avg = function(k, dp){ var v = pick.map(function(t){ return parseFloat(t[k]); }).filter(function(x){ return !isNaN(x); }); return v.length ? String(+(v.reduce(function(a, b){ return a + b; }, 0) / v.length).toFixed(dp)) : ''; };
-    var r = {temp:avg('temp', 1), ph:avg('ph', 2), 'do':avg('do', 2), notes:pick.map(function(t){ return t.notes || ''; }).filter(Boolean).join(' · ')};
+function daPpWqDay(st, date, I){
+  var S = st.S, d = I[date] || {feed:{}, mort:{}, wq:[]}, keys = S.fields.map(function(f){ return f.k; });
+  var day = {date:date, kind:S.kind, has:false, rows:{}, time:'', tech:'', checked:'', verified:'', fields:keys}, tk = '';
+  var hasAny = function(t){ return keys.some(function(k){ return daPpNum(t[k]) !== null; }); };
+  S.secs.forEach(function(sec){
+    var own = d.wq.filter(function(t){ return t.id === S.own + sec + '-' + date && hasAny(t); })[0];
+    var pick = own ? [own] : d.wq.filter(function(t){ return (t.unit === sec || daSecOf(t.unit) === sec) && hasAny(t); });
+    var r = {notes:pick.map(function(t){ return t.notes || ''; }).filter(Boolean).join(' · ')};
+    S.fields.forEach(function(f){ var v = pick.map(function(t){ return daPpNum(t[f.k]); }).filter(function(x){ return x !== null; });
+      r[f.k] = v.length ? String(+(v.reduce(function(a, b){ return a + b; }, 0) / v.length).toFixed(f.dp)) : ''; });
     if(pick.length) day.has = true;
-    if(!day.time) pick.forEach(function(t){ if(!day.time && t.time) day.time = t.time; });
-    if(!day.checked) pick.forEach(function(t){ if(!day.checked && t.tech) day.checked = t.tech; });
-    r.o = {temp:r.temp, ph:r.ph, 'do':r['do'], notes:r.notes}; day.rows[sec] = r;
+    pick.forEach(function(t){ if(!day.time && t.time) day.time = t.time; if(!tk && t.tech) tk = t.tech; if(!day.tech && (t.tech || t.byName)) day.tech = t.tech || t.byName; });
+    r.o = {}; keys.concat(['notes']).forEach(function(k){ r.o[k] = r[k]; }); day.rows[sec] = r;
   });
-  day.secs = secs; day.o = {time:day.time, checked:day.checked, verified:''};
+  if(S.meta.indexOf('tech') < 0) day.checked = tk;   // daily forms: who tested signs "Checked by" (as before)
+  day.secs = S.secs; day.o = {time:day.time, tech:day.tech, checked:day.checked, verified:''};
   return day;
 }
 function daPpBuild(){
-  var st = window._pp, I = daPpIndex(st.farm, st.from, st.to);
+  var st = window._pp, I = {};
+  (st.kind === 'nwq' ? daPpNurseryFarms(st.farm) : [st.farm]).forEach(function(f){ var J = daPpIndex(f, st.from, st.to);
+    Object.keys(J).forEach(function(d){ var x = I[d] = I[d] || {feed:{}, mort:{}, wq:[]}; x.wq = x.wq.concat(J[d].wq); Object.assign(x.feed, J[d].feed); Object.assign(x.mort, J[d].mort); }); });
   st.L = st.kind === 'feed' ? daPpLayout(st.farm) : null;
+  st.S = st.kind === 'feed' ? null : daPpSpec(st);
   st.dates = daPpDates(st.from, st.to); st.days = {};
-  st.dates.forEach(function(dt){ st.days[dt] = st.kind === 'feed' ? daPpFeedDay(st.farm, dt, I, st.L) : daPpWqDay(st.farm, dt, I); });
+  st.dates.forEach(function(dt){ st.days[dt] = st.kind === 'feed' ? daPpFeedDay(st.farm, dt, I, st.L) : daPpWqDay(st, dt, I); });
   st.key = [st.farm, st.kind, st.from, st.to].join('|');
   if(!st.day || !st.days[st.day]){ var f = st.dates.filter(function(x){ return st.days[x].has; })[0]; st.day = f || st.dates[0]; }
 }
@@ -18404,8 +18437,8 @@ function daPpEdits(day){
     Object.keys(day.rows).forEach(function(u){ var r = day.rows[u]; r.m.forEach(function(v, k){ if(v !== (r.o.m[k] === undefined ? '' : r.o.m[k])) n++; }); if(r.size !== r.o.size) n++; if(r.dead !== r.o.dead) n++; });
     if(day.feedType !== day.o.feedType) n++;
   } else {
-    Object.keys(day.rows).forEach(function(s){ var r = day.rows[s]; ['temp', 'ph', 'do', 'notes'].forEach(function(k){ if(r[k] !== r.o[k]) n++; }); });
-    ['time', 'checked', 'verified'].forEach(function(k){ if(day[k] !== day.o[k]) n++; });
+    Object.keys(day.rows).forEach(function(s){ var r = day.rows[s]; (day.fields || ['temp', 'ph', 'do']).concat(['notes']).forEach(function(k){ if(r[k] !== r.o[k]) n++; }); });
+    ['time', 'tech', 'checked', 'verified'].forEach(function(k){ if((day[k] || '') !== (day.o[k] || '')) n++; });
   }
   return n;
 }
@@ -18436,7 +18469,7 @@ function daPpCss(){
     + '.pp-sum{width:18.3cm;margin:.5cm auto 0}.pp-sum td{border:1px solid #000;font-size:9pt;height:.42cm;padding:0 4px}.pp-sum td.pp-lb{background:' + C.hd + ';color:#fff;font-weight:700;text-align:center}'
     + '.pp-wt{width:16.8cm;margin:.7cm auto 0}.pp-wt td,.pp-wt th{border:1px solid #000;font-size:9.5pt;text-align:center;padding:0 3px}'
     + '.pp-wt .pp-fh{background:' + C.hd + ';color:#fff;font-size:13pt;font-weight:700;height:1.1cm}.pp-wt th{background:' + C.hd + ';color:#fff;font-weight:700;height:.9cm}'
-    + '.pp-wt td{height:1.02cm}.pp-wt td.pp-sec{font-weight:700}.pp-wt tr.pp-alt td{background:' + C.alt + '}.pp-wt tr.pp-alt td.pp-sec{background:#fff}.pp-wt td.pp-note{text-align:left;font-size:8.5pt;white-space:normal}'
+    + '.pp-wt td{height:1.02cm}.pp-wt.pp-dense td{height:.8cm}.pp-wt td.pp-sec{font-weight:700}.pp-wt tr.pp-alt td{background:' + C.alt + '}.pp-wt tr.pp-alt td.pp-sec{background:#fff}.pp-wt td.pp-note{text-align:left;font-size:8.5pt;white-space:normal}'
     + '.pp-wt .pp-ok{font-size:12pt;font-weight:700}.pp-wt tr.pp-cr td{background:' + C.gr + ';font-size:8pt;height:.75cm}.pp-wt tr.pp-cr td.pp-crl{background:' + C.hd + ';color:#fff;font-weight:700;font-size:8.5pt}'
     + '.pp-sig{width:16.7cm;margin:1.2cm auto 0}.pp-sig td{border:1px solid #000;font-size:9pt;height:.45cm;padding:0 4px}.pp-sig td.pp-lb{background:' + C.hd + ';color:#fff;font-weight:700}'
     + '.pp-page input{width:100%;box-sizing:border-box;border:0;background:transparent;font:inherit;color:inherit;text-align:inherit;padding:0;margin:0;outline:none}'
@@ -18448,11 +18481,13 @@ function daPpCss(){
     + '.pp-page .pp-ft tr:last-child td{border-bottom:1px solid ' + C.grid + '}.pp-page .pp-ft tr:last-child td[style*="border:0"]{border:0}';
 }
 function daPpHeader(st, day, edit){
-  var logo = daPpLogo(), feed = day.kind === 'feed', I = function(id, v){ return edit ? '<input data-nodirty="1" id="' + id + '" value="' + daEsc(v || '') + '"' + (v !== (day.kind === 'feed' ? day.o.feedType : day.o.time) ? ' class="pp-ed"' : '') + '/>' : '<u>' + daEsc(v || '') + '</u>'; };
+  var logo = daPpLogo(), feed = day.kind === 'feed', S = st.S || (feed ? null : daPpSpec(st, day.kind));
+  var I = function(id, k){ var v = day[k] || ''; return edit ? '<input data-nodirty="1" id="' + id + '" value="' + daEsc(v) + '"' + (v !== (day.o[k] || '') ? ' class="pp-ed"' : '') + '/>' : '<u>' + daEsc(v) + '</u>'; };
+  var lines = feed ? ['Feed Type: ' + I('pp-ftype', 'feedType')] : S.meta.map(function(k){ return k === 'tech' ? 'Technician: ' + I('pp-tech', 'tech') : 'Testing Time: ' + I('pp-time', 'time'); });
   return '<table class="pp-hd"><tr><td class="pp-logo">' + (logo ? '<img src="' + daEsc(logo) + '" alt=""/>' : '') + '</td>'
-    + '<td class="pp-ttl"><div class="pp-co">' + daEsc(daPpCompany()) + '</div><div class="pp-tt">' + daEsc(feed ? daPpHouse(st.farm) + ' — Fish Feed Log' : 'Fish House Daily Testing Log') + '</div></td>'
-    + '<td class="pp-meta"><div class="pp-rev">| Rev.' + daEsc(daPpRev(day.kind)) + '</div><div>Date: <u>' + daPpDmy(day.date) + '</u></div>'
-    + '<div>' + (feed ? 'Feed Type: ' + I('pp-ftype', day.feedType) : 'Testing Time: ' + I('pp-time', day.time)) + '</div></td></tr></table>';
+    + '<td class="pp-ttl"><div class="pp-co">' + daEsc(daPpCompany()) + '</div><div class="pp-tt">' + daEsc(feed ? daPpHouse(st.farm) + ' — Fish Feed Log' : S.title) + '</div></td>'
+    + '<td class="pp-meta"><div class="pp-rev">| Rev.' + daEsc(daPpRev(day.kind, st.farm)) + '</div><div>Date: <u>' + daPpDmy(day.date) + '</u></div>'
+    + lines.map(function(x){ return '<div>' + x + '</div>'; }).join('') + '</td></tr></table>';
 }
 function daPpFeedPages(st, day, edit){
   var L = st.L, pages = [], tot = daPpTotals(day);
@@ -18490,24 +18525,24 @@ function daPpFeedPages(st, day, edit){
   });
   return pages;
 }
+function daPpWqW(n){ return n > 3 ? [2.6].concat(Array.apply(null, Array(n)).map(function(){ return +(7.4 / n).toFixed(3); }), [1.4, 5.4]) : [2.97, 2.1, 2.1, 2.1, 1.7, 5.83]; }
 function daPpWqPage(st, day, edit){
-  var lim = daWqLimits(st.farm), rows = '';
+  var S = st.S || daPpSpec(st, day.kind), F = S.fields, W = daPpWqW(F.length), rows = '';
   day.secs.forEach(function(sec, i){
-    var r = day.rows[sec], v = {temp:daPpNum(r.temp), ph:daPpNum(r.ph), 'do':daPpNum(r['do'])}, iss = daWqIssues(v, lim);
-    var ok = v.temp === null && v.ph === null && v['do'] === null ? '' : (iss.length ? '✘' : '✔');
+    var r = day.rows[sec], ok = daPpOk(S, r);
     var cell = function(k, cls){ var ed = r[k] !== r.o[k]; return edit ? '<td class="' + (cls || '') + (ed ? ' pp-ed' : '') + '"><input data-nodirty="1" data-s="' + daEsc(sec) + '" data-f="' + k + '" value="' + daEsc(r[k]) + '"' + (k === 'notes' ? ' dir="auto" style="text-align:left"' : ' inputmode="decimal"') + '/></td>' : '<td class="' + (cls || '') + '">' + daEsc(r[k]) + '</td>'; };
-    rows += '<tr class="' + (i % 2 ? '' : 'pp-alt') + '"><td class="pp-sec">S-' + ('0' + daSecNo(sec)).slice(-2) + '</td>' + cell('temp') + cell('ph') + cell('do')
+    rows += '<tr class="' + (i % 2 ? '' : 'pp-alt') + '"><td class="pp-sec">' + daEsc(daPpSecLabel(S, sec)) + '</td>' + F.map(function(f){ return cell(f.k); }).join('')
       + '<td class="pp-ok" style="color:' + (ok === '✘' ? '#b91c1c' : '#000') + '">' + ok + '</td>' + cell('notes', 'pp-note') + '</tr>';
   });
-  var S = function(id, k){ var v = day[k] || ''; return edit ? '<input data-nodirty="1" id="' + id + '" value="' + daEsc(v) + '"' + (v !== (day.o[k] || '') ? ' class="pp-ed"' : '') + '/>' : daEsc(v); };
+  var Sg = function(id, k){ var v = day[k] || ''; return edit ? '<input data-nodirty="1" id="' + id + '" value="' + daEsc(v) + '"' + (v !== (day.o[k] || '') ? ' class="pp-ed"' : '') + '/>' : daEsc(v); };
   return '<div class="pp-page wq">' + daPpHeader(st, day, edit)
-    + '<table class="pp-wt"><colgroup><col style="width:2.97cm"/><col style="width:2.1cm"/><col style="width:2.1cm"/><col style="width:2.1cm"/><col style="width:1.7cm"/><col style="width:5.83cm"/></colgroup>'
-    + '<tr><td colspan="6" class="pp-fh">' + daEsc(daPpHouse(st.farm)) + '</td></tr>'
-    + '<tr><th>Section</th><th>Temp (°C)</th><th>pH</th><th>DO (mg/L)</th><th>✔ / ✘</th><th>Notes / Corrective Action</th></tr>' + rows
-    + '<tr class="pp-cr"><td class="pp-crl">Acceptance Criteria</td><td>Temp: ' + lim.tempLo + '–' + lim.tempHi + ' °C</td><td>pH: ' + lim.phMin + '–' + lim.phMax + '</td><td>DO: &gt; ' + lim.doCrit + ' mg/L</td>'
+    + '<table class="pp-wt' + (day.secs.length > 16 ? ' pp-dense' : '') + '"><colgroup>' + W.map(function(w){ return '<col style="width:' + w + 'cm"/>'; }).join('') + '</colgroup>'
+    + '<tr><td colspan="' + (F.length + 3) + '" class="pp-fh">' + daEsc(S.house) + '</td></tr>'
+    + '<tr><th>Section</th>' + F.map(function(f){ return '<th>' + daEsc(f.h) + '</th>'; }).join('') + '<th>✔ / ✘</th><th>Notes / Corrective Action</th></tr>' + rows
+    + '<tr class="pp-cr"><td class="pp-crl">Acceptance Criteria</td>' + F.map(function(f){ return '<td>' + daEsc(f.crit) + '</td>'; }).join('')
     + '<td colspan="2">Any reading outside range → corrective action required and noted</td></tr></table>'
     + '<table class="pp-sig"><colgroup><col style="width:3.02cm"/><col style="width:4.92cm"/><col style="width:2.86cm"/><col style="width:5.88cm"/></colgroup>'
-    + '<tr><td class="pp-lb">Checked by</td><td>' + S('pp-chk', 'checked') + '</td><td class="pp-lb">Verified by</td><td>' + S('pp-ver', 'verified') + '</td></tr>'
+    + '<tr><td class="pp-lb">Checked by</td><td>' + Sg('pp-chk', 'checked') + '</td><td class="pp-lb">Verified by</td><td>' + Sg('pp-ver', 'verified') + '</td></tr>'
     + '<tr><td class="pp-lb">Signature</td><td></td><td class="pp-lb">Signature</td><td></td></tr></table></div>';
 }
 function daPpPages(st, day, edit){ return day.kind === 'feed' ? daPpFeedPages(st, day, edit) : [daPpWqPage(st, day, edit)]; }
@@ -18524,11 +18559,14 @@ function renderPaperPrint(){
     + '<button id="pp-word" onclick="daPpDownload(&quot;docx&quot;)" style="padding:9px 16px;border:1.5px solid #2b579a;background:#fff;color:#2b579a;border-radius:8px;font:inherit;cursor:pointer;font-weight:700">⬇️ Word</button>'
     + '<button id="pp-excel" onclick="daPpDownload(&quot;xlsx&quot;)" style="padding:9px 16px;border:1.5px solid #217346;background:#fff;color:#217346;border-radius:8px;font:inherit;cursor:pointer;font-weight:700">⬇️ Excel</button></div></div>';
   h += '<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'
-    + '<div class="field" style="margin:0"><label>السجل</label><select id="pp-kind" data-nodirty="1" style="' + inp + '"><option value="feed"' + (st.kind === 'feed' ? ' selected' : '') + '>سجل العلف (Feed Log)</option><option value="wq"' + (st.kind === 'wq' ? ' selected' : '') + '>سجل القياسات اليومي (Testing Log)</option></select></div>';
+    + '<div class="field" style="margin:0"><label>السجل</label><select id="pp-kind" data-nodirty="1" style="' + inp + '"><option value="feed"' + (st.kind === 'feed' ? ' selected' : '') + '>سجل العلف (Feed Log)</option><option value="wq"' + (st.kind === 'wq' ? ' selected' : '') + '>سجل القياسات اليومي (Daily Testing Log)</option>'
+    + '<option value="wqw"' + (st.kind === 'wqw' ? ' selected' : '') + '>سجل القياسات الأسبوعي (Weekly Testing Log)</option>'
+    + '<option value="nwq"' + (st.kind === 'nwq' ? ' selected' : '') + '>سجل قياسات المفرخ اليومي (Nursery Daily Testing Log)</option></select></div>';
   if(!(farmFilter && farmFilter !== 'all')) h += '<div class="field" style="margin:0"><label>المزرعة</label><select id="pp-farm" data-nodirty="1" style="' + inp + '">' + farms.map(function(f){ return '<option' + (f === st.farm ? ' selected' : '') + '>' + daEsc(f) + '</option>'; }).join('') + '</select></div>';
   h += '<div class="field" style="margin:0"><label>من</label><input type="date" id="pp-from" data-nodirty="1" value="' + st.from + '" max="' + daToday() + '" style="' + inp + '"/></div>'
     + '<div class="field" style="margin:0"><label>لحد</label><input type="date" id="pp-to" data-nodirty="1" value="' + st.to + '" max="' + daToday() + '" style="' + inp + '"/></div>'
     + '<button id="pp-show" class="savebtn" style="width:auto;padding:9px 18px" onclick="daPpShow()">عرض</button></div>'
+    + (st.kind === 'nwq' ? '<div style="font-size:11px;color:var(--teal);margin-top:6px">سجل المفرخ بيجمع سكاشن مزارع المفرخ كلها في شيت واحد: ' + daEsc(daPpNurseryFarms(st.farm).join('، ')) + '</div>' : '')
     + '<div style="font-size:11px;color:var(--muted);margin-top:6px">أقصى مدة ' + DA_PP_MAXDAYS + ' يوم. أي رقم تقدر تعدّله في الشيت قبل الطباعة — التعديل للورقة بس، ومش بيغيّر السجلات. اللي اتعدّل بيبان أصفر على الشاشة بس.</div></div>';
   if(!st.key || st.key !== [st.farm, st.kind, st.from, st.to].join('|')) return h + daPpSettingsHTML(st) + '<div class="card" style="text-align:center;padding:30px;color:var(--muted)">اختار السجل والمزرعة والمدة، واضغط <b>عرض</b>.</div>';
   var day = st.days[st.day], full = st.dates.filter(function(d){ return st.days[d].has; }), empty = st.dates.filter(function(d){ return !st.days[d].has; });
@@ -18571,7 +18609,9 @@ function daPpSettingsHTML(st){
     + '<div class="field" style="margin:0"><label>اسم الشركة (فوق العنوان)</label><input id="pp-co" data-nodirty="1" dir="ltr" value="' + daEsc(c.company || '') + '" placeholder="' + daEsc(daFarmName()) + '" style="' + inp + ';width:200px"/></div>'
     + '<div class="field" style="margin:0"><label>اسم ' + daEsc(st.farm) + ' في العنوان</label><input id="pp-house" data-nodirty="1" dir="ltr" value="' + daEsc((c.titles || {})[st.farm] || '') + '" placeholder="' + daEsc(daPpHouse(st.farm)) + '" style="' + inp + ';width:170px"/></div>'
     + '<div class="field" style="margin:0"><label>Rev سجل العلف</label><input id="pp-rev-feed" data-nodirty="1" dir="ltr" value="' + daEsc(daSheetCfgAll()['rev:feed'] || '') + '" placeholder="AQU-FR-25-01-07" style="' + inp + ';width:160px"/></div>'
-    + '<div class="field" style="margin:0"><label>Rev سجل القياسات</label><input id="pp-rev-wq" data-nodirty="1" dir="ltr" value="' + daEsc(daSheetCfgAll()['rev:wq'] || '') + '" placeholder="AQU-LG-25-01-01" style="' + inp + ';width:160px"/></div></div>'
+    + '<div class="field" style="margin:0"><label>Rev سجل القياسات اليومي</label><input id="pp-rev-wq" data-nodirty="1" dir="ltr" value="' + daEsc(daSheetCfgAll()['rev:wq'] || '') + '" placeholder="AQU-LG-25-01-01" style="' + inp + ';width:160px"/></div>'
+    + '<div class="field" style="margin:0"><label>Rev الأسبوعي — ' + daEsc(st.farm) + '</label><input id="pp-rev-wqw" data-nodirty="1" dir="ltr" value="' + daEsc(daSheetCfgAll()['rev:wqw:' + st.farm] || '') + '" placeholder="' + daEsc(daPpRev('wqw', st.farm) || 'AQU-FR-25-01-0x') + '" style="' + inp + ';width:160px"/></div>'
+    + '<div class="field" style="margin:0"><label>Rev سجل المفرخ</label><input id="pp-rev-nwq" data-nodirty="1" dir="ltr" value="' + daEsc(daSheetCfgAll()['rev:nwq'] || '') + '" placeholder="AQU-LG-25-01-01" style="' + inp + ';width:160px"/></div></div>'
     + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><span style="font-size:13px">اللوجو:</span>'
     + (daPpLogo() ? '<img id="pp-logo-img" src="' + daEsc(daPpLogo()) + '" style="max-height:40px;border:1px solid var(--line);padding:2px;background:#fff"/>' : '<span style="font-size:12px;color:var(--muted)">مفيش</span>')
     + (c.logo && c.logo !== 'none' || !daPpIsDA() ? '' : '<span style="font-size:11px;color:var(--muted)">' + (c.logo === 'none' ? '' : '(لوجو الشركة)') + '</span>')
@@ -18611,7 +18651,7 @@ function daPpAll(gi){
 function daPpReset(){
   var st = window._pp, day = st.days[st.day]; if(!confirm('ترجّع كل أرقام اليوم ده زي ما هي في الأداة؟')) return;
   if(day.kind === 'feed'){ Object.keys(day.rows).forEach(function(u){ var r = day.rows[u]; r.m = r.o.m.slice(); r.size = r.o.size; r.dead = r.o.dead; }); day.feedType = day.o.feedType; }
-  else { Object.keys(day.rows).forEach(function(s){ var r = day.rows[s]; ['temp', 'ph', 'do', 'notes'].forEach(function(k){ r[k] = r.o[k]; }); }); ['time', 'checked', 'verified'].forEach(function(k){ day[k] = day.o[k]; }); }
+  else { Object.keys(day.rows).forEach(function(s){ var r = day.rows[s]; (day.fields || ['temp', 'ph', 'do']).concat(['notes']).forEach(function(k){ r[k] = r.o[k]; }); }); ['time', 'tech', 'checked', 'verified'].forEach(function(k){ day[k] = day.o[k]; }); }
   show('paper-print', true);
 }
 // typing in the sheet → the day's state (no re-render while typing; marks and totals updated in place)
@@ -18622,6 +18662,7 @@ document.addEventListener('input', function(e){
   if(t.classList.contains('pp-time')){ day.g[t.getAttribute('data-g')].times[+t.getAttribute('data-k')] = v; document.querySelectorAll('#pp-sheet .pp-time[data-g="' + t.getAttribute('data-g') + '"][data-k="' + t.getAttribute('data-k') + '"]').forEach(function(x){ if(x !== t) x.value = v; }); return; }
   if(t.id === 'pp-ftype'){ day.feedType = v; was = day.o.feedType; }
   else if(t.id === 'pp-time'){ day.time = v; was = day.o.time; }
+  else if(t.id === 'pp-tech'){ day.tech = v; was = day.o.tech; }
   else if(t.id === 'pp-chk'){ day.checked = v; was = day.o.checked; }
   else if(t.id === 'pp-ver'){ day.verified = v; was = day.o.verified; }
   else if(t.id === 'pp-rev-by'){ day.rev = v; was = ''; }
@@ -18636,8 +18677,8 @@ document.addEventListener('input', function(e){
   if(t.getAttribute('data-u') || t.getAttribute('data-s')){ if(td) td.classList.toggle('pp-ed', ed); } else t.classList.toggle('pp-ed', ed);
   if(day.kind === 'feed'){ var T = daPpTotals(day), a = document.getElementById('pp-tkg'), b = document.getElementById('pp-tdead'); if(a) a.textContent = T.kg ? daPpKg(T.kg) + ' kg' : ''; if(b) b.textContent = day.has || T.dead ? T.dead : ''; }
   else if(t.getAttribute('data-s')){
-    var row = t.closest('tr'), x = day.rows[t.getAttribute('data-s')], vv = {temp:daPpNum(x.temp), ph:daPpNum(x.ph), 'do':daPpNum(x['do'])}, iss = daWqIssues(vv, daWqLimits(st.farm)), ok = row && row.querySelector('.pp-ok');
-    if(ok){ ok.textContent = vv.temp === null && vv.ph === null && vv['do'] === null ? '' : (iss.length ? '✘' : '✔'); ok.style.color = iss.length ? '#b91c1c' : '#000'; }
+    var row = t.closest('tr'), x = day.rows[t.getAttribute('data-s')], ok = row && row.querySelector('.pp-ok'), okv = daPpOk(st.S || daPpSpec(st, day.kind), x);
+    if(ok){ ok.textContent = okv; ok.style.color = okv === '✘' ? '#b91c1c' : '#000'; }
   }
   var n = daPpEdits(day), el = document.getElementById('pp-edits'), rb = document.getElementById('pp-reset'); if(el) el.textContent = n ? '✎ ' + n + ' تعديل في اليوم ده' : 'الأرقام زي ما هي في الأداة'; if(rb) rb.style.display = n ? '' : 'none';
   var chip = document.querySelector('.pp-chip[data-d="' + day.date + '"]'); if(chip) chip.textContent = day.date.slice(8) + '/' + day.date.slice(5, 7) + (n ? ' ✎' : '');
@@ -18647,7 +18688,7 @@ function daPpPrintHTML(){
   if(!days.length) return null;
   var size = st.kind === 'feed' ? 'letter' : 'A4', pages = [];
   days.forEach(function(d){ pages = pages.concat(daPpPages(st, st.days[d], false)); });
-  return '<!doctype html><html><head><meta charset="utf-8"><title>' + daEsc(daPpHouse(st.farm)) + ' — ' + (st.kind === 'feed' ? 'Fish Feed Log' : 'Daily Testing Log') + ' ' + daPpDmy(st.from) + ' – ' + daPpDmy(st.to) + '</title>'
+  return '<!doctype html><html><head><meta charset="utf-8"><title>' + daEsc(st.kind === 'nwq' ? 'Fish Nursery' : daPpHouse(st.farm)) + ' — ' + daEsc(daPpTitle(st)) + ' ' + daPpDmy(st.from) + ' – ' + daPpDmy(st.to) + '</title>'
     + '<style>@page{size:' + size + ';margin:0}html,body{margin:0;padding:0;background:#fff}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     + daPpCss() + '.pp-page{page-break-after:always;break-after:page}.pp-page:last-child{page-break-after:auto;break-after:auto}</style></head><body>'
     + pages.join('') + '</body></html>';
@@ -18682,14 +18723,13 @@ function daPpLib(k){
 }
 // the sheets as plain data (what the HTML shows), for Word and Excel
 function daPpModel(st, day){
-  var head = {logo:daPpLogo(), company:daPpCompany(), title:day.kind === 'feed' ? daPpHouse(st.farm) + ' — Fish Feed Log' : 'Fish House Daily Testing Log',
-    rev:'| Rev.' + daPpRev(day.kind), date:daPpDmy(day.date), label:day.kind === 'feed' ? 'Feed Type' : 'Testing Time', value:day.kind === 'feed' ? (day.feedType || '') : (day.time || '')};
-  if(day.kind === 'wq'){
-    var lim = daWqLimits(st.farm);
-    return [{kind:'wq', date:day.date, head:head, house:daPpHouse(st.farm), rows:day.secs.map(function(sec){
-      var r = day.rows[sec], v = {temp:daPpNum(r.temp), ph:daPpNum(r.ph), 'do':daPpNum(r['do'])}, iss = daWqIssues(v, lim);
-      return {sec:'S-' + ('0' + daSecNo(sec)).slice(-2), temp:r.temp, ph:r.ph, 'do':r['do'], ok:v.temp === null && v.ph === null && v['do'] === null ? '' : (iss.length ? '✘' : '✔'), notes:r.notes}; }),
-      crit:['Temp: ' + lim.tempLo + '–' + lim.tempHi + ' °C', 'pH: ' + lim.phMin + '–' + lim.phMax, 'DO: > ' + lim.doCrit + ' mg/L', 'Any reading outside range → corrective action required and noted'],
+  var S = day.kind === 'feed' ? null : (st.S || daPpSpec(st, day.kind));
+  var head = {logo:daPpLogo(), company:daPpCompany(), title:S ? S.title : daPpHouse(st.farm) + ' — Fish Feed Log', rev:'| Rev.' + daPpRev(day.kind, st.farm), date:daPpDmy(day.date),
+    lines:S ? S.meta.map(function(k){ return k === 'tech' ? 'Technician: ' + (day.tech || '') : 'Testing Time: ' + (day.time || ''); }) : ['Feed Type: ' + (day.feedType || '')]};
+  if(S){
+    return [{kind:'wq', date:day.date, head:head, house:S.house, cols:S.fields.map(function(f){ return f.h; }), W:daPpWqW(S.fields.length), dense:day.secs.length > 16,
+      rows:day.secs.map(function(sec){ var r = day.rows[sec]; return {sec:daPpSecLabel(S, sec), v:S.fields.map(function(f){ return r[f.k]; }), ok:daPpOk(S, r), notes:r.notes}; }),
+      crit:S.fields.map(function(f){ return f.crit; }).concat(['Any reading outside range → corrective action required and noted']),
       sig:{checked:day.checked || '', verified:day.verified || ''}}];
   }
   var L = st.L, tot = daPpTotals(day);
@@ -18718,7 +18758,7 @@ function daPpDocx(D, pages){
     var mw = wide ? 4.6 : 5.23, tw = wide ? 11.6 : 11.75, lw = wide ? 2.4 : 2.36, L = D.AlignmentType.LEFT;
     return table([lw, tw, mw], [new D.TableRow({height:{value:cm(1.5), rule:D.HeightRule.ATLEAST}, children:[cell(logo, lw),
       cell([par(h.company, {pt:8.5, b:1, c:'1B6CA8'}), par(h.title, {pt:14, b:1, c:'1B6CA8'})], tw),
-      cell([par(h.rev, {pt:7, b:1, al:D.AlignmentType.RIGHT}), par('Date: ' + h.date, {pt:8.5, al:L}), par(h.label + ': ' + h.value, {pt:8.5, al:L})], mw, {fill:'DAE9F7'})]})]);
+      cell([par(h.rev, {pt:7, b:1, al:D.AlignmentType.RIGHT}), par('Date: ' + h.date, {pt:8.5, al:L})].concat(h.lines.map(function(x){ return par(x, {pt:8.5, al:L}); })), mw, {fill:'DAE9F7'})]})]);
   };
   var sections = pages.map(function(p){
     var feed = p.kind === 'feed', kids = [];
@@ -18742,13 +18782,13 @@ function daPpDocx(D, pages){
         kids.push(gap(0.5), table([3.69, 4.88, 3.48, 6.28], [row([cell('Total feed', 3.69, lb), cell(p.sum.feed, 4.88), cell('Reviewed by', 3.48, lb), cell(p.sum.rev, 6.28, {al:D.AlignmentType.LEFT})], 0.42),
           row([cell('Total mortality', 3.69, lb), cell(p.sum.dead, 4.88), cell('Approved by', 3.48, lb), cell(p.sum.app, 6.28, {al:D.AlignmentType.LEFT})], 0.42)])); }
     } else {
-      var W = [2.97, 2.1, 2.1, 2.1, 1.7, 5.83], th = {fill:'215E99', c:'FFFFFF', b:1, pt:9.5}, rows = [row([cell(p.house, 16.8, {span:6, fill:'215E99', c:'FFFFFF', b:1, pt:13})], 1.1),
-        row(['Section', 'Temp (°C)', 'pH', 'DO (mg/L)', '✔ / ✘', 'Notes / Corrective Action'].map(function(t, k){ return cell(t, W[k], th); }), 0.9)];
+      var W = p.W, n = p.cols.length, th = {fill:'215E99', c:'FFFFFF', b:1, pt:9.5}, rh = p.dense ? 0.8 : 1.02, rows = [row([cell(p.house, 16.8, {span:n + 3, fill:'215E99', c:'FFFFFF', b:1, pt:13})], 1.1),
+        row(['Section'].concat(p.cols, ['✔ / ✘', 'Notes / Corrective Action']).map(function(t, k){ return cell(t, W[k], th); }), 0.9)];
       p.rows.forEach(function(r, i){ var f = i % 2 ? undefined : 'F4F4F4';
-        rows.push(row([cell(r.sec, W[0], {b:1, pt:9.5}), cell(r.temp, W[1], {fill:f, pt:9.5}), cell(r.ph, W[2], {fill:f, pt:9.5}), cell(r['do'], W[3], {fill:f, pt:9.5}),
-          cell(r.ok, W[4], {fill:f, pt:12, b:1, c:r.ok === '✘' ? 'B91C1C' : '000000'}), cell(r.notes, W[5], {fill:f, pt:8.5, al:D.AlignmentType.LEFT})], 1.02)); });
-      rows.push(row([cell('Acceptance Criteria', W[0], {fill:'215E99', c:'FFFFFF', b:1, pt:8.5}), cell(p.crit[0], W[1], {fill:'D9D9D9', pt:8}), cell(p.crit[1], W[2], {fill:'D9D9D9', pt:8}),
-        cell(p.crit[2], W[3], {fill:'D9D9D9', pt:8}), cell(p.crit[3], W[4] + W[5], {span:2, fill:'D9D9D9', pt:8})], 0.75));
+        rows.push(row([cell(r.sec, W[0], {b:1, pt:9.5})].concat(r.v.map(function(x, k){ return cell(x, W[k + 1], {fill:f, pt:9.5}); }),
+          [cell(r.ok, W[n + 1], {fill:f, pt:12, b:1, c:r.ok === '✘' ? 'B91C1C' : '000000'}), cell(r.notes, W[n + 2], {fill:f, pt:8.5, al:D.AlignmentType.LEFT})]), rh)); });
+      rows.push(row([cell('Acceptance Criteria', W[0], {fill:'215E99', c:'FFFFFF', b:1, pt:8.5})].concat(p.crit.slice(0, n).map(function(c, k){ return cell(c, W[k + 1], {fill:'D9D9D9', pt:8}); }),
+        [cell(p.crit[n], W[n + 1] + W[n + 2], {span:2, fill:'D9D9D9', pt:8})]), 0.75));
       var lb2 = {fill:'215E99', c:'FFFFFF', b:1, al:D.AlignmentType.LEFT}, l = {al:D.AlignmentType.LEFT};
       kids.push(gap(0.7), table(W, rows), gap(1.2), table([3.02, 4.92, 2.86, 5.88], [row([cell('Checked by', 3.02, lb2), cell(p.sig.checked, 4.92, l), cell('Verified by', 2.86, lb2), cell(p.sig.verified, 5.88, l)], 0.45),
         row([cell('Signature', 3.02, lb2), cell('', 4.92), cell('Signature', 2.86, lb2), cell('', 5.88)], 0.45)]));
@@ -18771,19 +18811,20 @@ function daPpXlsx(E, pages, st){
   var byDay = {}; pages.forEach(function(p){ (byDay[p.date] = byDay[p.date] || []).push(p); });
   Object.keys(byDay).sort().forEach(function(d){
     var ps = byDay[d], feed = ps[0].kind === 'feed', ws = wb.addWorksheet(d.split('-').reverse().join('-'), {views:[{showGridLines:false}]});
-    var N = feed ? Math.max.apply(null, ps.map(function(p){ return p.halves.reduce(function(a, h){ return a + h.times.length + 3; }, 0); })) : 6;
+    var N = feed ? Math.max.apply(null, ps.map(function(p){ return p.halves.reduce(function(a, h){ return a + h.times.length + 3; }, 0); })) : ps[0].cols.length + 3;
     N = Math.max(N, feed ? 12 : 6);
-    ws.columns = feed ? Array.apply(null, Array(N)).map(function(){ return {width:7.6}; }) : [{width:14}, {width:11}, {width:11}, {width:11}, {width:9}, {width:30}];
+    ws.columns = feed ? Array.apply(null, Array(N)).map(function(){ return {width:7.6}; }) : [{width:14}].concat(ps[0].cols.map(function(){ return {width:11}; }), [{width:9}, {width:30}]);
     var r = 1;
     ps.forEach(function(p, pi){
       if(pi) ws.getRow(r - 1).addPageBreak();
       var h = p.head, lc = feed ? 2 : 1, mc = feed ? 3 : 1;
-      box(ws, r, 1, r + 2, lc, '', {});
+      var M = 2 + h.lines.length;   // header rows: Rev, Date, then the form's lines
+      box(ws, r, 1, r + M - 1, lc, '', {});
       if(img !== null) ws.addImage(img, {tl:{col:0.15, row:r - 1 + 0.15}, ext:{width:feed ? 92 : 80, height:feed ? 69 : 60}});
-      box(ws, r, lc + 1, r, N - mc, h.company, {pt:8.5, b:1, c:'1B6CA8'}); box(ws, r + 1, lc + 1, r + 2, N - mc, h.title, {pt:14, b:1, c:'1B6CA8'});
+      box(ws, r, lc + 1, r, N - mc, h.company, {pt:8.5, b:1, c:'1B6CA8'}); box(ws, r + 1, lc + 1, r + M - 1, N - mc, h.title, {pt:14, b:1, c:'1B6CA8'});
       box(ws, r, N - mc + 1, r, N, h.rev, {pt:7, b:1, al:'right', fill:'DAE9F7', raw:1}); box(ws, r + 1, N - mc + 1, r + 1, N, 'Date: ' + h.date, {pt:8.5, al:'left', fill:'DAE9F7', raw:1});
-      box(ws, r + 2, N - mc + 1, r + 2, N, h.label + ': ' + h.value, {pt:8.5, al:'left', fill:'DAE9F7', raw:1});
-      [0, 1, 2].forEach(function(k){ ws.getRow(r + k).height = 15; }); r += 4;
+      h.lines.forEach(function(x, k){ box(ws, r + 2 + k, N - mc + 1, r + 2 + k, N, x, {pt:8.5, al:'left', fill:'DAE9F7', raw:1}); });
+      for(var k0 = 0; k0 < M; k0++) ws.getRow(r + k0).height = 15; r += M + 1;
       if(feed){
         put(ws, r, 1, p.title, {pt:9.5, b:1, c:'1B6CA8', al:'left', bc:null, raw:1}); r++;
         var c = 1, hdo = {b:1, c:'FFFFFF', fill:'215E99', bc:'83CAEB', raw:1};
@@ -18800,16 +18841,17 @@ function daPpXlsx(E, pages, st){
           box(ws, r, 1, r, q, 'Total mortality', lb); box(ws, r, q + 1, r, 2 * q, p.sum.dead, {}); box(ws, r, 2 * q + 1, r, 3 * q, 'Approved by', lb); box(ws, r, 3 * q + 1, r, N, p.sum.app, {al:'left', raw:1}); r++; }
         r++;
       } else {
-        box(ws, r, 1, r, 6, p.house, {pt:13, b:1, c:'FFFFFF', fill:'215E99', raw:1}); ws.getRow(r).height = 31; r++;
-        ['Section', 'Temp (°C)', 'pH', 'DO (mg/L)', '✔ / ✘', 'Notes / Corrective Action'].forEach(function(t, k){ put(ws, r, k + 1, t, {b:1, c:'FFFFFF', fill:'215E99', pt:9.5, raw:1, wrap:1}); }); ws.getRow(r).height = 26; r++;
+        var n = p.cols.length, q = Math.floor(N / 2);
+        box(ws, r, 1, r, N, p.house, {pt:13, b:1, c:'FFFFFF', fill:'215E99', raw:1}); ws.getRow(r).height = 31; r++;
+        ['Section'].concat(p.cols, ['✔ / ✘', 'Notes / Corrective Action']).forEach(function(t, k){ put(ws, r, k + 1, t, {b:1, c:'FFFFFF', fill:'215E99', pt:9.5, raw:1, wrap:1}); }); ws.getRow(r).height = 26; r++;
         p.rows.forEach(function(x, i){ var f = i % 2 ? undefined : 'F4F4F4';
-          put(ws, r, 1, x.sec, {b:1, pt:9.5, raw:1}); put(ws, r, 2, x.temp, {fill:f, pt:9.5}); put(ws, r, 3, x.ph, {fill:f, pt:9.5}); put(ws, r, 4, x['do'], {fill:f, pt:9.5});
-          put(ws, r, 5, x.ok, {fill:f, pt:12, b:1, c:x.ok === '✘' ? 'B91C1C' : '000000', raw:1}); put(ws, r, 6, x.notes, {fill:f, pt:8.5, al:'left', wrap:1, raw:1}); ws.getRow(r).height = 29; r++; });
-        put(ws, r, 1, 'Acceptance Criteria', {b:1, c:'FFFFFF', fill:'215E99', pt:8.5, raw:1, wrap:1}); [0, 1, 2].forEach(function(k){ put(ws, r, k + 2, p.crit[k], {fill:'D9D9D9', pt:8, raw:1, wrap:1}); });
-        box(ws, r, 5, r, 6, p.crit[3], {fill:'D9D9D9', pt:8, raw:1, wrap:1}); ws.getRow(r).height = 24; r += 3;
+          put(ws, r, 1, x.sec, {b:1, pt:9.5, raw:1}); x.v.forEach(function(y, k){ put(ws, r, k + 2, y, {fill:f, pt:9.5}); });
+          put(ws, r, n + 2, x.ok, {fill:f, pt:12, b:1, c:x.ok === '✘' ? 'B91C1C' : '000000', raw:1}); put(ws, r, n + 3, x.notes, {fill:f, pt:8.5, al:'left', wrap:1, raw:1}); ws.getRow(r).height = p.dense ? 23 : 29; r++; });
+        put(ws, r, 1, 'Acceptance Criteria', {b:1, c:'FFFFFF', fill:'215E99', pt:8.5, raw:1, wrap:1}); p.crit.slice(0, n).forEach(function(c, k){ put(ws, r, k + 2, c, {fill:'D9D9D9', pt:8, raw:1, wrap:1}); });
+        box(ws, r, n + 2, r, n + 3, p.crit[n], {fill:'D9D9D9', pt:8, raw:1, wrap:1}); ws.getRow(r).height = 24; r += 3;
         var lb2 = {b:1, c:'FFFFFF', fill:'215E99', al:'left', raw:1};
-        put(ws, r, 1, 'Checked by', lb2); box(ws, r, 2, r, 3, p.sig.checked, {al:'left', raw:1}); put(ws, r, 4, 'Verified by', lb2); box(ws, r, 5, r, 6, p.sig.verified, {al:'left', raw:1}); r++;
-        put(ws, r, 1, 'Signature', lb2); box(ws, r, 2, r, 3, '', {}); put(ws, r, 4, 'Signature', lb2); box(ws, r, 5, r, 6, '', {}); r++;
+        put(ws, r, 1, 'Checked by', lb2); box(ws, r, 2, r, q, p.sig.checked, {al:'left', raw:1}); put(ws, r, q + 1, 'Verified by', lb2); box(ws, r, q + 2, r, N, p.sig.verified, {al:'left', raw:1}); r++;
+        put(ws, r, 1, 'Signature', lb2); box(ws, r, 2, r, q, '', {}); put(ws, r, q + 1, 'Signature', lb2); box(ws, r, q + 2, r, N, '', {}); r++;
       }
     });
     ws.pageSetup = {paperSize:feed ? 1 : 9, orientation:'portrait', fitToPage:true, fitToWidth:1, fitToHeight:ps.length, horizontalCentered:true,
@@ -18827,7 +18869,7 @@ async function daPpDownload(kind){
   try{
     var lib = await daPpLib(kind), pages = [];
     days.forEach(function(d){ pages = pages.concat(daPpModel(st, st.days[d])); });
-    var name = (daPpHouse(st.farm) + ' ' + (st.kind === 'feed' ? 'Fish Feed Log' : 'Daily Testing Log') + ' ' + st.from + (st.to !== st.from ? ' to ' + st.to : '')).replace(/[\\/:*?"<>|]+/g, '-');
+    var name = ((st.kind === 'nwq' ? 'Fish Nursery' : daPpHouse(st.farm)) + ' ' + daPpTitle(st) + ' ' + st.from + (st.to !== st.from ? ' to ' + st.to : '')).replace(/[\\/:*?"<>|]+/g, '-');
     if(kind === 'docx') daPpSave(await lib.Packer.toBlob(daPpDocx(lib, pages)), name + '.docx');
     else { var buf = await daPpXlsx(lib, pages, st).xlsx.writeBuffer(); daPpSave(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), name + '.xlsx'); }
     toast('✅ اتنزل ' + days.length + ' يوم');
@@ -18840,7 +18882,8 @@ function daPpSaveCfg(){
   var all = daSheetCfgAll(), c = Object.assign({}, daPpCfg()), st = window._pp, v = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
   c.company = v('pp-co'); c.titles = Object.assign({}, c.titles || {}); if(v('pp-house')) c.titles[st.farm] = v('pp-house'); else delete c.titles[st.farm];
   if(!c.company) delete c.company;
-  var fin = function(){ all['print'] = c; ['feed', 'wq'].forEach(function(k){ var x = v('pp-rev-' + k); if(x) all['rev:' + k] = x; else delete all['rev:' + k]; });
+  var fin = function(){ all['print'] = c; ['feed', 'wq', 'nwq'].forEach(function(k){ var x = v('pp-rev-' + k); if(x) all['rev:' + k] = x; else delete all['rev:' + k]; });
+    var xw = v('pp-rev-wqw'), kw = 'rev:wqw:' + st.farm; if(xw) all[kw] = xw; else delete all[kw];
     localStorage.setItem(DA_SHEET_KEY, JSON.stringify(all)); toast('✅ اتحفظ شكل الورقة'); show('paper-print', true); };
   var f = (document.getElementById('pp-logo') || {}).files; f = f && f[0];
   if(!f) return fin();
