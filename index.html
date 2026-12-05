@@ -8829,7 +8829,7 @@ function updateReviewBadge(){
   b.innerHTML = '✔️ مراجعة البيانات' + (n ? ' <span style="background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:10px;margin-inline-start:4px">'+n+'</span>' : '');
 }
 function renderReviewQueue(){
-  var all = getTX().filter(daNeedsReview).sort(function(a, b){ return (b.at||b.ts||'') > (a.at||a.ts||'') ? 1 : -1; });
+  var all = getTX().filter(daNeedsReview).sort(typeof daRqOrder === 'function' ? daRqOrder : function(a, b){ return (b.at||b.ts||'') > (a.at||a.ts||'') ? 1 : -1; });
   var f = window._rqFilter || 'all';
   var items = f === 'flagged' ? all.filter(function(t){ return t.flagged; }) : all;
   window._rqItems = items;
@@ -8842,33 +8842,36 @@ function renderReviewQueue(){
   var rows = items.slice(0, 300).map(function(t, i){
     var fld = DA_MAIN_FIELD[t.type];
     var val = fld ? '<input id="rq-'+i+'" type="number" step="any" value="'+daEsc(t[fld])+'" style="width:80px;padding:5px;border:1.5px solid var(--line);border-radius:6px;font:inherit"/> <span style="font-size:11px;color:var(--muted)">'+fld+'</span>' : txSummary(t);
+    var held = typeof daEtStillEmpty === 'function' && daEtStillEmpty(t);
     return [
-      '<span style="font-size:11px">'+daEsc(String(t.at||t.ts||'').slice(0,16).replace('T',' '))+'</span>',
-      daEsc(t.byName || t.by || '—')+'<div style="font-size:10px;color:var(--muted)">'+(DA_ROLE[t.byRole]||'')+'</div>',
+      '<b style="color:var(--teal);direction:ltr;display:inline-block">'+daEsc(t.unit||'')+'</b><div style="font-size:10px;color:var(--muted)">'+daEsc(t.date||'')+'</div>',
       (DA_TYPE[t.type]||daEsc(t.type)),
-      '<b style="color:var(--teal)">'+daEsc(t.unit||'')+'</b><div style="font-size:10px;color:var(--muted)">'+daEsc(t.date||'')+'</div>',
       val,
-      t.flagged ? '<span style="font-size:11px;color:#b45309">'+daEsc(t.flagMsg||'')+'</span>' : '<span style="font-size:11px;color:var(--muted)">إدخال عامل</span>',
-      '<div style="white-space:nowrap"><button data-i="'+i+'" onclick="rqApprove(+this.dataset.i)" title="اعتماد (بيحفظ التعديل لو غيرت الرقم)" style="padding:4px 9px;border:0;border-radius:6px;background:var(--green);color:#fff;cursor:pointer">✅</button> '
+      t.emptyTank && typeof daEtCell === 'function' ? daEtCell(t, i) : (t.flagged ? '<span style="font-size:11px;color:#b45309">'+daEsc(t.flagMsg||'')+'</span>' : '<span style="font-size:11px;color:var(--muted)">إدخال عامل</span>'),
+      daEsc(t.byName || t.by || '—')+'<div style="font-size:10px;color:var(--muted)">'+(DA_ROLE[t.byRole]||'')+'</div>',
+      '<span style="font-size:11px">'+daEsc(String(t.at||t.ts||'').slice(0,16).replace('T',' '))+'</span>',
+      '<div style="white-space:nowrap"><button data-i="'+i+'" onclick="rqApprove(+this.dataset.i)" title="'+(held ? 'سجّل دخول السمك الأول — التانك فاضي في الأداة' : 'اعتماد (بيحفظ التعديل لو غيرت الرقم)')+'" style="padding:4px 9px;border:0;border-radius:6px;background:var(--green);color:#fff;cursor:pointer'+(held ? ';opacity:.35' : '')+'">✅</button> '
       + '<button data-i="'+i+'" onclick="rqDelete(+this.dataset.i)" title="حذف" style="padding:4px 9px;border:0;border-radius:6px;background:var(--red);color:#fff;cursor:pointer">🗑️</button></div>'
     ];
   });
-  return h + '<div class="card">'+daTable(['الوقت','بواسطة','النوع','الوحدة','القيمة','السبب',''], rows)+'</div>';
+  return h + '<div class="card">'+daTable(['التانك','النوع','القيمة','ملاحظة','بواسطة','وقت الإدخال',''], rows)+'</div>';
 }
 function rqApprove(i, silent){
-  var t = (window._rqItems || [])[i]; if(!t) return;
+  var t = (window._rqItems || [])[i]; if(!t) return false;
+  if(typeof daEtStillEmpty === 'function' && daEtStillEmpty(t)){ if(!silent) toast('⛔ ' + t.unit + ' لسه فاضي في الأداة يوم ' + t.date + ' — سجّل دخول السمك الأول، أو احذف الإدخال لو التانك فاضي فعلاً'); return false; }
   var fld = DA_MAIN_FIELD[t.type], el = document.getElementById('rq-'+i);
   if(fld && el && el.value !== '' && String(parseFloat(el.value)) !== String(parseFloat(t[fld]))){
-    var ch = {}; ch[fld] = parseFloat(el.value); var ck = daCheckEdit(t, ch); if(ck.length){ toast('⛔ ' + ck[0]); return; } updateTX(t.id, ch);
+    var ch = {}; ch[fld] = parseFloat(el.value); var ck = daCheckEdit(t, ch); if(ck.length){ toast('⛔ ' + ck[0]); return false; } updateTX(t.id, ch);
   }
   updateTX(t.id, {reviewedBy: currentUser ? currentUser.email : '', reviewedByName: (getSession()||{}).name || '', reviewedAt: new Date().toISOString(), status:'approved'});
   if(!silent){ toast('✅ اتعتمد'); show('review-queue', true); }
+  return true;
 }
 function rqApproveAll(){
   var n = (window._rqItems || []).length;
   if(!confirm('اعتماد '+n+' إدخال؟')) return;
-  for(var i = 0; i < n; i++) rqApprove(i, true);
-  toast('✅ اتعتمد '+n+' إدخال'); show('review-queue', true);
+  var ok = 0; for(var i = 0; i < n; i++) if(rqApprove(i, true)) ok++;
+  toast('✅ اتعتمد '+ok+' إدخال' + (ok < n ? ' · ⏸️ ' + (n - ok) + ' مستنيين (تانك فاضي في الأداة أو رقم مرفوض)' : '')); show('review-queue', true);
 }
 function rqDelete(i){
   var t = (window._rqItems || [])[i]; if(!t) return;
@@ -11030,7 +11033,9 @@ function validateTX(t){
       if(wd) block('الوحدة في فترة سحب (' + wd.product + ') لحد ' + wd.until + ' — ممنوع الحصاد');
       break;
   }
-  if(t.unit && t.type) daTimelineCheck(t.unit, {add:t}).forEach(block);
+  // owner 2026-12-05: the feed sheet lets workers write in a tank the app shows empty (fish-in recorded days late);
+  // for those entries "tank empty" is a warning → saved flagged for review, not refused. Everything else still blocks.
+  if(t.unit && t.type) daTimelineCheck(t.unit, {add:t}).forEach(function(m){ if(t._allowEmpty && /^التانك فاضي يوم/.test(m)) warn(m + ' — راجعه: لو فيه سمك سجّل دخوله، لو فاضي احذف'); else block(m); });
   return {level:level, msgs:msgs};
 }
 
@@ -12330,13 +12335,13 @@ function renderFeedSheet(){
       var dz = ft ? null : daFsDefSize(r.unit, st.date), size = ft ? (ft.size || daSizeOf(ft.feed)) : dz.size;   // the size the tank is on (or pinned) — no formula
       if(tot && ft){ meals = {}; meals[g.meals[0]] = ft.fasted ? 'x' : ft.kg; }   // daily total of whatever was recorded
       else if(ft && !Object.keys(meals).length && ft.kg) meals[g.meals[0]] = ft.kg;   // old record without breakdown
-      h += '<tr' + (off ? ' class="fs-off" title="التانك فاضي في التاريخ ده"' : '') + '><td class="fs-tank">' + r.no.label + '</td>'
-        + g.meals.map(function(m, k){ return '<td><input type="text" inputmode="decimal" autocomplete="off" class="fs-m" id="fs-' + i + '-m' + k + '" value="' + daFsCell(meals[m], r.gunit) + '"' + (off || !canFeed ? ' disabled' : '') + '/></td>'; }).join('')
-        + '<td><input type="number" inputmode="numeric" min="1" max="3" step="1" class="fs-sz" id="fs-' + i + '-sz" value="' + daEsc(size || '') + '"' + (dz && dz.pinned ? ' title="📌 الحجم الثابت"' : '') + (off || !canFeed ? ' disabled' : '') + '/></td>'
-        + '<td><input type="text" inputmode="tel" autocomplete="off" class="fs-d" id="fs-' + i + '-d" value="' + (mt ? daEsc(mt.countRaw || mt.count) : '') + '"' + (off || !canMort ? ' disabled' : '') + '/></td>'
+      h += '<tr' + (off ? ' class="fs-off" title="التانك فاضي في الأداة في التاريخ ده — لو فيه سمك فعلاً اكتب، والإدخال هيروح للمراجعة"' : '') + '><td class="fs-tank">' + r.no.label + '</td>'
+        + g.meals.map(function(m, k){ return '<td><input type="text" inputmode="decimal" autocomplete="off" class="fs-m" id="fs-' + i + '-m' + k + '" value="' + daFsCell(meals[m], r.gunit) + '"' + (!canFeed ? ' disabled' : '') + '/></td>'; }).join('')
+        + '<td><input type="number" inputmode="numeric" min="1" max="3" step="1" class="fs-sz" id="fs-' + i + '-sz" value="' + daEsc(size || '') + '"' + (dz && dz.pinned ? ' title="📌 الحجم الثابت"' : '') + (!canFeed ? ' disabled' : '') + '/></td>'
+        + '<td><input type="text" inputmode="tel" autocomplete="off" class="fs-d" id="fs-' + i + '-d" value="' + (mt ? daEsc(mt.countRaw || mt.count) : '') + '"' + (!canMort ? ' disabled' : '') + '/></td>'
         + '<td class="fs-sum" id="fs-' + i + '-sum"></td>'
         + '<td class="fs-note" title="' + daEsc(Object.keys(r.otherWho).length ? 'سجّلها: ' + Object.keys(r.otherWho).join('، ') : '') + '">' + (off ? '' : '<button class="fs-fast" title="متأكلش النهارده (صايم)" onclick="daFsFast(' + i + ')">✕</button> ')
-        + (r.otherKg || r.otherDead ? '⚠️ متسجل من ' + daEsc(Object.keys(r.otherSrc).join(' + ')) + ': ' + (r.otherKg ? daFsNum(r.otherKg) + ' كجم' : '') + (r.otherKg && r.otherDead ? ' · ' : '') + (r.otherDead ? r.otherDead + ' نافق' : '') : '') + (off ? 'فاضي' : '') + '</td></tr>';
+        + (r.otherKg || r.otherDead ? '⚠️ متسجل من ' + daEsc(Object.keys(r.otherSrc).join(' + ')) + ': ' + (r.otherKg ? daFsNum(r.otherKg) + ' كجم' : '') + (r.otherKg && r.otherDead ? ' · ' : '') + (r.otherDead ? r.otherDead + ' نافق' : '') : '') + (off ? '<span class="fs-empty">فاضي في الأداة — هيروح للمراجعة</span>' : '') + '</td></tr>';
     });
     h += '</tbody></table></div></div>';
   });
@@ -12479,7 +12484,7 @@ async function daFsSave(){
   st.rows.forEach(function(r){
     if(r.i === undefined) return;
     var v = daFsRead(r); if(v.bad){ bad.push(r.no.label + (v.gramsHint ? ' (الجدول ده بالجرام)' : '')); return; }
-    var fid = 'fs-' + r.unit + '-' + st.date, mid = 'fsm-' + r.unit + '-' + st.date;
+    var fid = 'fs-' + r.unit + '-' + st.date, mid = 'fsm-' + r.unit + '-' + st.date, empty = !(r.fish > 0);   // empty in the app that day
     // feeding
     if(v.mealLocked){ /* leave feeding as it is */ }
     else if(v.kg > 0){
@@ -12496,13 +12501,14 @@ async function daFsSave(){
         var t = Object.assign({id:fid, type:'feeding', date:st.date, unit:r.unit, kg:v.kg, feed:feed, meal:'شيت', meals:v.meals, size:v.size,
           tech:st.tech || '', source:'sheet', at:now, ts:now}, who);
         if(t.byRole === 'worker') t.status = 'pending';
-        var x = validateTX(t);
+        if(empty) t._allowEmpty = true;
+        var x = validateTX(t); delete t._allowEmpty; if(empty) t.emptyTank = true;   // reviewed: the admin records the missing fish-in or deletes it
         if(x.level === 'block'){ blocked.push(r.no.label + ': ' + x.msgs.join(' ')); }
         else { if(x.level === 'warn'){ t.flagged = true; t.flagMsg = x.msgs.join(' · '); if(!t.status) t.status = 'pending'; flagged++; } adds.push(t); }
       }
     } else if(v.anyX){                                   // not fed today (fasting / not fed) — a record, not missing data
       if(r.feedTx){ var f0 = r.feedTx; if(f0.kg !== 0 || !f0.fasted || JSON.stringify(f0.meals || {}) !== JSON.stringify(v.meals)) edits.push({id:fid, ch:{kg:0, fasted:true, meals:v.meals, feed:'', size:''}}); }
-      else { var tf = Object.assign({id:fid, type:'feeding', date:st.date, unit:r.unit, kg:0, fasted:true, feed:'', meal:'شيت', meals:v.meals, size:'', tech:st.tech || '', source:'sheet', at:now, ts:now}, who);
+      else if(!empty){ var tf = Object.assign({id:fid, type:'feeding', date:st.date, unit:r.unit, kg:0, fasted:true, feed:'', meal:'شيت', meals:v.meals, size:'', tech:st.tech || '', source:'sheet', at:now, ts:now}, who);
         if(tf.byRole === 'worker') tf.status = 'pending'; adds.push(tf); }
     } else if(r.feedTx) dels.push(fid);
     // mortality
@@ -12512,7 +12518,8 @@ async function daFsSave(){
       else {
         var m = Object.assign({id:mid, type:'mortality', date:st.date, unit:r.unit, count:v.dead, countRaw:v.deadRaw, cause:'', tech:st.tech || '', source:'sheet', at:now, ts:now}, who);
         if(m.byRole === 'worker') m.status = 'pending';
-        var y = validateTX(m);
+        if(empty) m._allowEmpty = true;
+        var y = validateTX(m); delete m._allowEmpty; if(empty) m.emptyTank = true;
         if(y.level === 'block'){ blocked.push(r.no.label + ' (نافق): ' + y.msgs.join(' ')); }
         else { if(y.level === 'warn'){ m.flagged = true; m.flagMsg = y.msgs.join(' · '); if(!m.status) m.status = 'pending'; flagged++; } adds.push(m); }
       }
@@ -12554,7 +12561,7 @@ VIEWS['feed-sheet'] = renderFeedSheet; VIEW_PERMS['feed-sheet'] = 'input_feeding
     + '.fs-t input{width:64px;padding:6px 4px;border:1.5px solid var(--line);border-radius:6px;font:inherit;text-align:center}.fs-t input.fs-sz{width:44px}.fs-t input.fs-d{width:58px}'
     + '.fs-t .fs-fast{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;cursor:pointer;padding:3px 7px;font-size:12px}.fs-t .fs-fast:hover{background:#fee2e2;color:#b91c1c}'
     + '.fs-t input:focus{border-color:var(--teal);outline:none;background:#f0fdfa}.fs-t .fs-sum{font-weight:700;color:var(--deep);min-width:56px;border-left:2px solid var(--line)}.fs-t th.fs-sumh{background:#335c67}'
-    + '.fs-t .fs-note{font-size:11px;color:var(--amber);text-align:left;white-space:nowrap;direction:rtl}.fs-t tr.fs-off td{opacity:.45}'
+    + '.fs-t .fs-note{font-size:11px;color:var(--amber);text-align:left;white-space:nowrap;direction:rtl}.fs-t tr.fs-off td.fs-tank{opacity:.5}.fs-t tr.fs-off input{background:#fffbeb;border-style:dashed}.fs-t .fs-empty{color:#b45309;font-size:10.5px}'
     + '@media(max-width:700px){.fs-t input{width:52px;padding:7px 2px}.fs-t input.fs-sz{width:38px}}';
   document.head.appendChild(c);
 })();
@@ -19500,6 +19507,90 @@ if(!window._daD1Wrapped){
   show = function(){ var r = _showPreD1.apply(this, arguments);
     try{ if(currentView !== 'dashboard' || !document.getElementById('dash1')){ var sh = document.querySelector('.shell'); if(sh && sh.style.minHeight === '0px') sh.style.minHeight = ''; } }catch(e){}
     return r; };
+}
+
+// ══════════════════════════════════════════════════════════
+//  FEED ON A TANK THE APP SHOWS EMPTY → REVIEW (owner 2026-12-05; test e2e_emptyreview)
+// ══════════════════════════════════════════════════════════
+// Fish-in / transfers are often recorded in the app a few days after they happen, so on those days the app shows a tank
+// empty while it has fish (or the other way). The feed sheet now leaves every row open: a worker writes what really
+// happened on its own day, in their name. An entry on a tank the app shows empty is saved flagged (emptyTank) and comes
+// here with a warning. The admin either records the missing fish-in (transfer from a tank, or new stocking, dated the
+// day it really happened) and then approves, or deletes it (the tank really was empty). Approval is refused while the
+// tank is still empty in the app (the biomass / FCR would be wrong). The queue is ordered farm → section → tank → day.
+function daRqKey(t){
+  var u = String(t.unit || ''), f = u.split('.')[0], n = typeof daTankNo === 'function' ? daTankNo(u) : null;
+  if(!n){ var sm = /S\s*0*(\d+)/i.exec(u); n = {s:sm ? +sm[1] : 999, t:sm ? 0 : 999}; }
+  return {f:f, s:n.s, t:n.t, d:String(t.date || ''), y:String(t.type || '')};
+}
+function daRqOrder(a, b){
+  var x = daRqKey(a), y = daRqKey(b);
+  return x.f !== y.f ? (x.f < y.f ? -1 : 1) : x.s !== y.s ? x.s - y.s : x.t !== y.t ? x.t - y.t : x.d !== y.d ? (x.d < y.d ? -1 : 1) : (x.y < y.y ? -1 : x.y > y.y ? 1 : 0);
+}
+function daEtStillEmpty(t){
+  if(!t || !t.emptyTank || t.deleted || !t.unit || !t.date || !daRawUnit(t.unit)) return false;
+  return !(((daStateAt(t.unit, t.date) || {}).fish || 0) > 0);
+}
+function daEtCell(t, i){
+  if(!daEtStillEmpty(t)) return '<span style="font-size:11px;color:#15803d">✅ اتسجل دخول السمك للتانك ده — جاهز للاعتماد</span>';
+  var what = t.type === 'mortality' ? (parseInt(t.count) || 0) + ' نافق' : daNum(t.kg, 2) + ' كجم علف';
+  return '<div class="et-warn" style="font-size:11px;color:#b91c1c;line-height:1.5">⚠️ <b>التانك ده فاضي في الأداة يوم ' + daEsc(t.date) + '</b> ومكتوب فيه ' + daEsc(what) + '.<br>'
+    + '<span style="color:var(--muted)">لو فيه سمك فعلاً: سجّل دخوله. لو فاضي فعلاً: احذف الإدخال 🗑️</span></div>'
+    + '<button class="et-fix" data-i="' + i + '" onclick="daEtFix(+this.dataset.i)" style="margin-top:5px;padding:4px 10px;border:1.5px solid #0369a1;background:#eff6ff;color:#0369a1;border-radius:6px;font:inherit;font-size:11px;font-weight:700;cursor:pointer">📥 سجّل دخول السمك</button>';
+}
+// the form: transfer from another tank of the farm, or new stocking — dated the day the fish really went in
+function daEtFix(i){
+  var t = (window._rqItems || [])[i]; if(!t) return;
+  window._etT = t;
+  var farm = String(t.unit).split('.')[0], inp = 'padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:14px;width:100%';
+  var src = [];
+  (typeof allUnitNames === 'function' ? allUnitNames() : Object.keys(daTxByUnit())).forEach(function(u){
+    if(!u || u === t.unit || String(u).split('.')[0] !== farm || src.some(function(x){ return x.u === u; }) || !daRawUnit(u)) return;
+    var s = daStateAt(u, t.date) || {}; if((s.fish || 0) > 0) src.push({u:u, fish:s.fish, wt:s.wt || 0});
+  });
+  src.sort(function(a, b){ return daRqOrder({unit:a.u}, {unit:b.u}); });
+  var old = document.getElementById('et-modal'); if(old) old.remove();
+  var d = document.createElement('div'); d.id = 'et-modal';
+  d.style.cssText = 'position:fixed;inset:0;z-index:9990;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.25)">'
+    + '<div style="font-weight:800;font-size:16px;margin-bottom:4px">📥 دخول السمك — ' + daEsc(t.unit) + '</div>'
+    + '<div style="font-size:12px;color:var(--muted);margin-bottom:12px">سجّل اللي حصل فعلاً، بتاريخه الحقيقي. بعدها التانك هيبان فيه سمك من اليوم ده، وتقدر تعتمد الإدخال.</div>'
+    + '<div style="display:flex;gap:14px;margin-bottom:10px;font-size:13px"><label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="radio" name="et-kind" value="transfer" checked onchange="daEtKind()"/> نقل من تانك تاني</label>'
+    + '<label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="radio" name="et-kind" value="stocking" onchange="daEtKind()"/> تخزين جديد (زريعة)</label></div>'
+    + '<div class="field" id="et-from-box" style="margin:0 0 10px"><label>من تانك</label><select id="et-from" style="' + inp + '" onchange="daEtFrom()"><option value="">— اختار —</option>'
+    + src.map(function(x){ return '<option value="' + daEsc(x.u) + '" data-wt="' + (+x.wt).toFixed(1) + '">' + daEsc(x.u) + ' — ' + x.fish.toLocaleString('en') + ' سمكة</option>'; }).join('') + '</select></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
+    + '<div class="field" style="margin:0"><label>عدد السمك</label><input id="et-fish" type="number" min="1" step="1" inputmode="numeric" style="' + inp + '"/></div>'
+    + '<div class="field" style="margin:0"><label>متوسط الوزن (جم)</label><input id="et-wt" type="number" min="0" step="any" inputmode="decimal" style="' + inp + '"/></div></div>'
+    + '<div class="field" style="margin:10px 0 0"><label>تاريخ دخول السمك الحقيقي</label><input id="et-date" type="date" value="' + daEsc(t.date) + '" max="' + daEsc(t.date) + '" style="' + inp + '"/>'
+    + '<div style="font-size:11px;color:var(--muted);margin-top:3px">يوم الإدخال (' + daEsc(t.date) + ') أو قبله</div></div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button onclick="document.getElementById(&quot;et-modal&quot;).remove()" style="padding:9px 16px;border:1.5px solid var(--line);background:#fff;border-radius:8px;font:inherit;cursor:pointer">إلغاء</button>'
+    + '<button id="et-save" class="savebtn" style="width:auto;padding:9px 18px" onclick="daEtSave()">💾 سجّل</button></div></div>';
+  document.body.appendChild(d);
+}
+function daEtKind(){ var k = (document.querySelector('input[name="et-kind"]:checked') || {}).value, b = document.getElementById('et-from-box'); if(b) b.style.display = k === 'stocking' ? 'none' : ''; }
+function daEtFrom(){ var s = document.getElementById('et-from'), o = s && s.options[s.selectedIndex], w = document.getElementById('et-wt'); if(o && w && !w.value && +o.dataset.wt > 0) w.value = o.dataset.wt; }
+function daEtSave(){
+  var t = window._etT; if(!t) return;
+  var kind = (document.querySelector('input[name="et-kind"]:checked') || {}).value, g = function(id){ return (document.getElementById(id) || {}).value || ''; };
+  var from = g('et-from'), fish = parseInt(g('et-fish')) || 0, wt = parseFloat(g('et-wt')) || 0, date = g('et-date') || t.date;
+  if(fish <= 0){ toast('⚠️ اكتب عدد السمك'); return; }
+  if(date > t.date){ toast('⚠️ التاريخ لازم يكون ' + t.date + ' أو قبله'); return; }
+  if(kind === 'transfer'){
+    if(!from){ toast('⚠️ اختار التانك اللي السمك جه منه'); return; }
+    var have = (daStateAt(from, date) || {}).fish || 0;
+    if(fish > have){ toast('⚠️ ' + from + ' فيه ' + have.toLocaleString('en') + ' سمكة بس يوم ' + date); return; }
+    var grp = 'tx_' + Date.now(), note = 'اتسجل من المراجعة — تانك كان فاضي في الأداة';
+    addTX({type:'transfer_out', date:date, unit:from, fishNo:fish, avgWt:wt, transferType:'نقل', txGroup:grp, notes:note});
+    addTX({type:'transfer_in', date:date, unit:t.unit, fishNo:fish, avgWt:wt, transferType:'نقل', txGroup:grp, notes:note});
+  } else {
+    addTX({type:'stocking', date:date, unit:t.unit, fishNo:fish, avgWt:wt, notes:'اتسجل من المراجعة — تانك كان فاضي في الأداة'});
+  }
+  var m = document.getElementById('et-modal'); if(m) m.remove();
+  setTimeout(function(){
+    if(!daEtStillEmpty(t)) toast('✅ اتسجل دخول ' + fish.toLocaleString('en') + ' سمكة في ' + t.unit + ' — اعتمد الإدخال دلوقتي');
+    if(currentView === 'review-queue' && !document.getElementById('tx-review-modal')) show('review-queue', true);
+  }, 250);
 }
 
 // ── Init ──────────────────────────────────────
