@@ -86,6 +86,25 @@ function daFsTotalMode(farm){ return daFsModes()[farm] !== 'meals'; }
 function daFsSetMode(m){ var a = daFsModes(); a[window._fs.farm] = m; localStorage.setItem(DA_FS_MODE_KEY, JSON.stringify(a)); show('feed-sheet', true); }
 function daFsNum(v){ return v === undefined || v === null || v === '' ? '' : String(+(+v).toFixed(3)); }
 function daFsCell(v, unit){ if(v === 'x') return 'X'; if(v === undefined || v === null || v === '') return ''; return unit === 'g' ? String(Math.round(v * 1000)) : daFsNum(v); }
+// owner 2026-12-05: in "daily total" mode the worker also writes how many feeds the group got today and their times, so the
+// printed Fish Feed Log splits the total over the REAL feeds at the REAL times (no fixed 4 meals to correct afterwards).
+// Saved on each feeding record of the group (feedTimes); read back by the sheet and by the print page.
+function daFsFtHTML(gi){
+  var t = (window._fs.ft || {})[gi] || [], b = 'width:30px;height:30px;border:1.5px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;font:inherit;font-size:16px;line-height:1';
+  return '<span style="font-size:12.5px;font-weight:700">🕐 علفات النهارده:</span>'
+    + '<button type="button" class="fs-ftb" onclick="daFsFtCount(' + gi + ',-1)" style="' + b + '">−</button><b id="fs-ftn-' + gi + '" style="min-width:16px;text-align:center">' + t.length + '</b>'
+    + '<button type="button" class="fs-ftb" onclick="daFsFtCount(' + gi + ',1)" style="' + b + '">+</button>'
+    + '<span style="font-size:12px;color:var(--muted);margin-inline-start:6px">المواعيد:</span>'
+    + t.map(function(v, k){ return '<input class="fs-ft" id="fs-ft-' + gi + '-' + k + '" value="' + daEsc(v) + '" oninput="daFsFtSet(' + gi + ',' + k + ',this.value)" dir="ltr" inputmode="decimal" autocomplete="off" placeholder="--:--" style="width:64px;padding:5px 6px;border:1.5px solid var(--line);border-radius:6px;font:inherit;font-size:13px;text-align:center"/>'; }).join('');
+}
+function daFsFtSet(gi, k, v){ var st = window._fs; if(st && st.ft && st.ft[gi]) st.ft[gi][k] = String(v).trim(); }
+function daFsFtCount(gi, d){
+  var st = window._fs, t = st && st.ft && st.ft[gi]; if(!t) return;
+  var n = t.length + d; if(n < 1 || n > 8) return;
+  if(d > 0){ var def = (daSheetGroups(st.farm)[gi] || {}).meals || []; t.push(def[t.length] !== undefined ? def[t.length] : ''); } else t.pop();
+  var box = document.getElementById('fs-ftbox-' + gi); if(box) box.innerHTML = daFsFtHTML(gi);   // in place: typed numbers stay
+  if(window._daActiveTab) window._daActiveTab.dirty = true;
+}
 function daFsFast(i){
   var r = (window._fs.rows || []).filter(function(x){ return x.i === i; })[0]; if(!r) return;
   r.meals.forEach(function(m, k){ var el = document.getElementById('fs-' + i + '-m' + k); if(el && !el.disabled){ el.value = 'X'; el.dispatchEvent(new Event('input', {bubbles:true})); } });
@@ -100,6 +119,8 @@ function renderFeedSheet(){
   if(st.prodFarm !== st.farm){ st.prod = {}; st.prodFarm = st.farm; }
   ['1', '2', '3'].forEach(function(z){ if(!st.prod[z]) st.prod[z] = daSheetDefaultProduct(st.farm, z); });
   var rows = st.rows = daFsRows(st.farm, st.date); daFsLoad(rows, st.date);
+  if(st.ftKey !== st.farm + '|' + st.date){ st.ft = {}; st.ftKey = st.farm + '|' + st.date; }   // meals fed + times, per group (owner 2026-12-05)
+  var cfgG = daSheetGroups(st.farm);
   var tot = daFsTotalMode(st.farm), groups = daSheetGroups(st.farm).map(function(g){ return tot ? Object.assign({}, g, {meals:['اليوم']}) : g; }), canMort = currentUserRole === 'admin' || hasPerm('input_mortality'), canFeed = currentUserRole === 'admin' || hasPerm('input_feeding');
   var canCfg = ['admin', 'manager', 'engineer'].indexOf(currentUserRole) >= 0;
   var inp = 'padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:13px';
@@ -137,12 +158,15 @@ function renderFeedSheet(){
     if(!gr.length) return;
     gr.forEach(function(r){ used[r.unit] = 1; });
     var secs = gr.map(function(r){ return r.no.s; }), lo = Math.min.apply(null, secs), hi = Math.max.apply(null, secs);
-    h += '<div class="card fs-group" style="margin-bottom:12px;padding:10px"><div class="card-title">' + (lo === hi ? 'سكشن ' + lo : 'سكاشن ' + lo + ' – ' + hi) + ' <span style="font-weight:400;color:var(--muted);font-size:12px">(' + g.meals.length + ' وجبات' + (g.unit === 'g' ? ' — <b style="color:var(--teal)">بالجرام</b>' : ' — بالكيلو') + ')</span></div>'
+    if(tot && !st.ft[gi]){ var rec = null; gr.forEach(function(r){ var t = r.feedTx; if(!rec && t && !t.fasted && Array.isArray(t.feedTimes) && t.feedTimes.length) rec = t.feedTimes; });
+      st.ft[gi] = (rec || (cfgG[gi] || {}).meals || []).slice(); if(!st.ft[gi].length) st.ft[gi] = ['']; }
+    h += '<div class="card fs-group" style="margin-bottom:12px;padding:10px"><div class="card-title">' + (lo === hi ? 'سكشن ' + lo : 'سكاشن ' + lo + ' – ' + hi) + ' <span style="font-weight:400;color:var(--muted);font-size:12px">(' + (tot ? 'إجمالي اليوم' : g.meals.length + ' وجبات') + (g.unit === 'g' ? ' — <b style="color:var(--teal)">بالجرام</b>' : ' — بالكيلو') + ')</span></div>'
+      + (tot ? '<div class="fs-ftbox" id="fs-ftbox-' + gi + '" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:2px 0 8px">' + daFsFtHTML(gi) + '</div>' : '')
       + '<div style="overflow-x:auto" dir="ltr"><table class="fs-t' + (tot ? ' fs-tot' : '') + '" dir="ltr"><thead><tr><th class="fs-tank">Tank</th>' + (tot ? '<th>Quantity (' + (g.unit === 'g' ? 'g' : 'kg') + ')</th>' : g.meals.map(function(m){ return '<th>' + daEsc(m) + '</th>'; }).join(''))
       + '<th>Size</th><th>dead</th><th class="fs-sumh">الإجمالي</th><th></th></tr></thead><tbody>';
     gr.forEach(function(r){
       var i = idx++, ft = r.feedTx, mt = r.mortTx, meals = (ft && ft.meals) || {}, off = !(r.fish > 0) && !ft && !mt;
-      r.i = i; r.meals = g.meals; r.gunit = g.unit || '';
+      r.i = i; r.meals = g.meals; r.gunit = g.unit || ''; r.gi = gi;
       var dz = ft ? null : daFsDefSize(r.unit, st.date), size = ft ? (ft.size || daSizeOf(ft.feed)) : dz.size;   // the size the tank is on (or pinned) — no formula
       if(tot && ft){ meals = {}; meals[g.meals[0]] = ft.fasted ? 'x' : ft.kg; }   // daily total of whatever was recorded
       else if(ft && !Object.keys(meals).length && ft.kg) meals[g.meals[0]] = ft.kg;   // old record without breakdown
@@ -297,6 +321,7 @@ async function daFsSave(){
     if(r.i === undefined) return;
     var v = daFsRead(r); if(v.bad){ bad.push(r.no.label + (v.gramsHint ? ' (الجدول ده بالجرام)' : '')); return; }
     var fid = 'fs-' + r.unit + '-' + st.date, mid = 'fsm-' + r.unit + '-' + st.date, empty = !(r.fish > 0);   // empty in the app that day
+    var times = r.meals[0] === 'اليوم' && st.ft && st.ft[r.gi] ? st.ft[r.gi].map(function(x){ return String(x || '').trim(); }) : null;   // feeds given + times
     // feeding
     if(v.mealLocked){ /* leave feeding as it is */ }
     else if(v.kg > 0){
@@ -306,12 +331,15 @@ async function daFsSave(){
       if(r.feedTx){
         var ft = r.feedTx;
         if(r.meals[0] === 'اليوم') v.meals = {};
-        if(ft.kg !== v.kg || ft.fasted || ft.feed !== feed || (r.meals[0] !== 'اليوم' && JSON.stringify(ft.meals || {}) !== JSON.stringify(v.meals)) || String(ft.size || '') !== v.size)
-          edits.push({id:fid, ch:{kg:v.kg, feed:feed, meals:v.meals, size:v.size, fasted:false, tech:st.tech || ft.tech || ''}});
+        if(ft.kg !== v.kg || ft.fasted || ft.feed !== feed || (r.meals[0] !== 'اليوم' && JSON.stringify(ft.meals || {}) !== JSON.stringify(v.meals)) || String(ft.size || '') !== v.size
+          || (times && JSON.stringify(ft.feedTimes || []) !== JSON.stringify(times))){
+          var ch = {kg:v.kg, feed:feed, meals:v.meals, size:v.size, fasted:false, tech:st.tech || ft.tech || ''}; if(times) ch.feedTimes = times;
+          edits.push({id:fid, ch:ch}); }
       } else {
         if(r.meals[0] === 'اليوم') v.meals = {};
         var t = Object.assign({id:fid, type:'feeding', date:st.date, unit:r.unit, kg:v.kg, feed:feed, meal:'شيت', meals:v.meals, size:v.size,
           tech:st.tech || '', source:'sheet', at:now, ts:now}, who);
+        if(times) t.feedTimes = times;
         if(t.byRole === 'worker') t.status = 'pending';
         if(empty) t._allowEmpty = true;
         var x = validateTX(t); delete t._allowEmpty; if(empty) t.emptyTank = true;   // reviewed: the admin records the missing fish-in or deletes it

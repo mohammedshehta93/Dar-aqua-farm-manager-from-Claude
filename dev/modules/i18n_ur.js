@@ -44,7 +44,7 @@ var DA_UR = {
   '🔑 Worker accounts have no email — ask your manager to change the password':'🔑 ورکر اکاؤنٹ میں ای میل نہیں — پاس ورڈ بدلنے کے لیے اپنے مینیجر سے کہیں',
   '⚠️ Username: English letters and numbers only':'⚠️ یوزر نیم: صرف انگریزی حروف اور نمبر', 'Refresh — get the latest data':'ریفریش — تازہ ترین ڈیٹا لیں',
   '🧪 Weekly — ammonia · nitrite · nitrate · alkalinity':'🧪 ہفتہ وار — امونیا · نائٹرائٹ · نائٹریٹ · الکلینیٹی', '📅 Daily — temperature · pH · DO':'📅 روزانہ — درجہ حرارت · pH · آکسیجن',
-  'Feed is entered in one place':'فیڈ ایک ہی جگہ درج ہوتی ہے', 'Daily total → show meals':'دن کا کل ← کھانے دکھائیں', 'By meal → daily total':'کھانے کے حساب سے ← دن کا کل',
+  'Feed is entered in one place':'فیڈ ایک ہی جگہ درج ہوتی ہے', '(daily total — kg)':'(دن کا کل — کلو)', '🕐 Feeds today:':'🕐 آج کی فیڈ:', 'Times:':'اوقات:', 'Daily total → show meals':'دن کا کل ← کھانے دکھائیں', 'By meal → daily total':'کھانے کے حساب سے ← دن کا کل',
   'Not fed today':'آج خوراک نہیں دی', 'Username or email':'یوزر نیم یا ای میل', 'Accounts are added by the admin only':'اکاؤنٹ صرف ایڈمن بناتا ہے',
   'By logging in you agree to the':'لاگ ان کر کے آپ متفق ہیں', 'Terms & Privacy':'شرائط اور پرائیویسی', 'Fish farm management':'فش فارم مینجمنٹ', 'Farm Manager':'فارم مینیجر',
   '🧪 Weekly testing log':'🧪 ہفتہ وار پانی کی جانچ', '🧪 Daily testing log':'🧪 روزانہ پانی کی جانچ', '📋 Daily feed sheet':'📋 روزانہ فیڈ شیٹ', 'Daily testing log':'روزانہ پانی کی جانچ', 'Daily feed sheet':'روزانہ فیڈ شیٹ',

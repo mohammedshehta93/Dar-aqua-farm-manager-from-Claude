@@ -137,24 +137,27 @@ function daPpMeals(base, n, g){
 }
 function daPpFeedDay(farm, date, I, L){
   var d = I[date] || {feed:{}, mort:{}, wq:[]}, day = {date:date, kind:'feed', has:false, g:{}, rows:{}, feeds:{}};
-  L.groups.forEach(function(g){ day.g[g.gi] = {times:g.times.slice()}; });
+  L.groups.forEach(function(g){   // the feeds the worker wrote for that day (feed sheet, owner 2026-12-05), else the group's set times
+    var tt = null; g.tanks.forEach(function(x){ (d.feed[x.unit] || []).forEach(function(t){ if(!tt && !t.fasted && Array.isArray(t.feedTimes) && t.feedTimes.length) tt = t.feedTimes; }); });
+    day.g[g.gi] = {times:(tt || g.times).slice()}; });
   L.groups.forEach(function(g){
+    var gt = day.g[g.gi].times;
     g.tanks.forEach(function(x){
       var fs = d.feed[x.unit] || [], ms = d.mort[x.unit] || [], base = {total:0};
       fs.forEach(function(t){ base.total += parseFloat(t.kg) || 0; if(t.feed) day.feeds[t.feed] = 1; });
       base.total = +base.total.toFixed(3);
       base.fasted = fs.length > 0 && !(base.total > 0) && fs.some(function(t){ return t.fasted; });
       if(fs.length === 1 && fs[0].meals && typeof fs[0].meals === 'object' && Object.keys(fs[0].meals).length){
-        var M = fs[0].meals, labels = g.times.slice();
+        var M = fs[0].meals, labels = gt.slice();
         Object.keys(M).forEach(function(k){ if(labels.indexOf(k) < 0) labels.push(k); });
-        base.pos = g.times.length === labels.length ? g.times.map(function(k){ return M[k]; }) : null;
+        base.pos = gt.length === labels.length ? gt.map(function(k){ return M[k]; }) : null;
         base.list = labels.map(function(k){ return M[k]; }).filter(function(v){ return v !== undefined && v !== null && v !== ''; });
       }
       var size = ''; fs.forEach(function(t){ if(!size) size = String(t.size || daSizeOf(t.feed) || ''); });
       var dead = ms.reduce(function(a, t){ return a + (parseInt(t.count) || 0); }, 0);
       var deadTxt = ms.length === 1 && ms[0].countRaw ? String(ms[0].countRaw) : (ms.length ? String(dead) : '');
       if(fs.length || ms.length) day.has = true;
-      var m = daPpMeals(base, g.times.length, g);
+      var m = daPpMeals(base, gt.length, g);
       day.rows[x.unit] = {gi:g.gi, base:base, m:m.slice(), size:size, dead:deadTxt, o:{m:m.slice(), size:size, dead:deadTxt}};
     });
   });

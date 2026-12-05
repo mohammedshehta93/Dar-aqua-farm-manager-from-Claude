@@ -53,6 +53,7 @@ var DA_EN = [
   ['🧪 أسبوعي — أمونيا · نيتريت · نترات · قلوية', '🧪 Weekly — ammonia · nitrite · nitrate · alkalinity'],
   ['📅 يومي — حرارة · pH · أكسجين', '📅 Daily — temperature · pH · DO'],
   ['🔴 1 تنبيه حرج — افتح التنبيهات الذكية', ''], ['تسجيل العلف بقى من مكان واحد', 'Feed is entered in one place'],
+  ['(إجمالي اليوم — بالكيلو)', '(daily total — kg)'], ['(إجمالي اليوم — ', '(daily total — '], ['🕐 علفات النهارده:', '🕐 Feeds today:'], ['المواعيد:', 'Times:'],
   ['إجمالي اليوم ← اعرض بالوجبات', 'Daily total → show meals'], ['بالوجبات ← خليه إجمالي اليوم', 'By meal → daily total'],
   ['متأكلش النهارده (صايم)', 'Not fed today'], ['اسم المستخدم أو الإيميل', 'Username or email'], ['الحسابات بيضيفها الأدمن فقط', 'Accounts are added by the admin only'],
   ['بالدخول أنت موافق على', 'By logging in you agree to the'], ['الشروط وسياسة الخصوصية', 'Terms & Privacy'], ['إدارة مزارع الأسماك', 'Fish farm management'],
