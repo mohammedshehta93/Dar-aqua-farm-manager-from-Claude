@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-05 EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-05 PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -641,6 +641,18 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   English: phrase list + regex rules applied by a MutationObserver (text, placeholder, title) + alert/confirm when
   !isAr; worker guide written in English; language remembered (localStorage da_lang). Covers worker screens only —
   office pages may still show Arabic. Adding a worker-visible Arabic string? add it to DA_EN / DA_EN_RULES.
+- PRINT: WEEKLY + NURSERY TESTING LOGS (owner 2026-12-05; paper_print.js, test `e2e_paperprint2`). st.kind = feed | wq |
+  wqw (Fish House Weekly Testing Log: NH₃ · NO₂ · NO₃, + Alkalinity only when the farm has alkalinity records — FH1's
+  form has none, FH2's has it; Technician + Testing Time lines; criteria NH₃ < 0.5 · NO₂ < 0.3 · NO₃ < 50 · Alk 80–150
+  as printed on the forms; records 'wn-<sec>-<date>' / any reading with those fields; technician = tech || byName) | nwq
+  (Nursery Daily Testing Log: "Fish Nursery", every farm daCmpIsNursery() says is nursery / hatchery — falls back to the
+  chosen farm — sections named as on the form, FH.S01 …; fixed criteria Temp 21–32 · pH 6–8 · DO > 4). One builder for
+  all testing forms: daPpSpec(st) → {title, house, meta lines, fields [{k, h, crit, dp, bad}], secs, isBad}; daPpWqDay /
+  daPpWqPage / daPpModel / Word / Excel read the spec (daPpWqW = column widths, >16 sections → .pp-dense rows). A day
+  only counts readings that have the form's fields (a daily reading never fills the weekly sheet). Rev: daPpRev(kind,
+  farm) — weekly per farm 'rev:wqw:<farm>' (default from the house name: "…2" → AQU-FR-25-01-01, "…1" → AQU-FR-25-01-02),
+  nursery 'rev:nwq' (AQU-LG-25-01-01); set on the page. The Word forms themselves are not in the repo. A NURSERY FEED
+  form was not given — nursery farms print on the existing Fish Feed Log meanwhile.
 - EMPTY-TANK ENTRIES → REVIEW (owner 2026-12-05; module `empty_tank_review.js`, test `e2e_emptyreview`, fsheet S5).
   Fish-in / transfers reach the app days late, so a tank with fish shows empty (or the reverse). The feed sheet no longer
   disables rows of tanks the app shows empty (tr.fs-off stays as a marker: dashed amber inputs, "فاضي في الأداة — هيروح
