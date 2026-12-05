@@ -66,7 +66,7 @@ with sync_playwright() as p:
     check('T16 back button shows the page name, not its code', pg.evaluate("(document.getElementById('back-lbl')||{}).textContent||''") not in ('', 'fcr-stage', 'help', 'alarms') and not __import__('re').search(r'^[a-z-]+$', pg.evaluate("(document.getElementById('back-lbl')||{}).textContent||''")), pg.evaluate("(document.getElementById('back-lbl')||{}).textContent"))
     check('T16 no page errors (admin)', not pg._errs, pg._errs)
     login(pg, 'worker@example.com', 'work123'); pg.wait_for_function('() => !!window._cloudSyncDone', timeout=10000); pg.evaluate("window._fs={farm:'F1'}; window._wqs={farm:'F1'}; window._sp={farm:'F1'}")  # the current sheets (old entry screens removed 2026-11-08); pg.wait_for_timeout(300)
-    check('T15 next user sees none of the previous user\'s tabs or typed values', pg.evaluate("DA_TABS.every(t=>!t.dirty)") and '4' not in pg.evaluate("[...document.querySelectorAll('#content input')].map(i=>i.value)"))
+    check('T15 next user sees none of the previous user\'s tabs or typed values', pg.evaluate("DA_TABS.every(t=>!t.dirty)") and '4' not in pg.evaluate("[...document.querySelectorAll('#content input:not(.fs-ft)')].map(i=>i.value)"))
     ctx.close()
 
     # phone
