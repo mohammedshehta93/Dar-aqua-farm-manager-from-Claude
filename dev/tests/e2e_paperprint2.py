@@ -24,7 +24,12 @@ with sync_playwright() as p:
       add({id:'wn-F1.S01-'+d, type:'water_quality', scope:'section', unit:'F1.S01', section:'F1.S01', date:d, ammonia:0.3, nitrite:0.1, nitrate:20, source:'weekly-n', byName:'Tech A'});
       add({id:'wn-F1.S02-'+d, type:'water_quality', scope:'section', unit:'F1.S02', section:'F1.S02', date:d, ammonia:0.8, nitrite:0.1, nitrate:20, source:'weekly-n', byName:'Tech A'});
       add({id:'ws-F1.S01-'+d, type:'water_quality', scope:'section', unit:'F1.S01', section:'F1.S01', date:d, temp:28, ph:7.4, do:6});            // a DAILY reading: not on the weekly sheet
+      add({id:'wn-F1.S03-'+d, type:'water_quality', scope:'section', unit:'F1.S03', section:'F1.S03', date:d, ammonia:4, nitrite:0.1, nitrate:20, source:'weekly-n', byName:'Tech A'});
+      add({id:'ws-F1.S03-'+y, type:'water_quality', scope:'section', unit:'F1.S03', section:'F1.S03', date:y, temp:30, ph:8.6, do:6});             // yesterday's pH/°C (3-day rule)
+      add({id:'wn-F1.S04-'+d, type:'water_quality', scope:'section', unit:'F1.S04', section:'F1.S04', date:d, ammonia:8, nitrite:0.1, nitrate:20, source:'weekly-n', byName:'Tech A'});
+      add({id:'ws-F1.S04-'+d, type:'water_quality', scope:'section', unit:'F1.S04', section:'F1.S04', date:d, temp:26, ph:7.0, do:6});
       add({id:'wn-F2.S01-'+d, type:'water_quality', scope:'section', unit:'F2.S01', section:'F2.S01', date:d, ammonia:0.2, nitrite:0.1, nitrate:30, alkalinity:60, source:'weekly-n', byName:'Tech B'});
+      add({id:'ws-F2.S01-'+d, type:'water_quality', scope:'section', unit:'F2.S01', section:'F2.S01', date:d, temp:28, ph:7.4, do:6});
       add({id:'wn-F2.S16-'+d, type:'water_quality', scope:'section', unit:'F2.S16', section:'F2.S16', date:d, ammonia:0.1, nitrite:0.1, nitrate:10, alkalinity:120, source:'weekly-n', byName:'Tech B'});
       add({id:'ws-FH.S01-'+d, type:'water_quality', scope:'section', unit:'FH.S01', section:'FH.S01', date:d, temp:27, ph:7.2, do:5.5, time:'08:00', tech:'Tech N'});
       add({id:'ws-FN.S03-'+d, type:'water_quality', scope:'section', unit:'FN.S03', section:'FN.S03', date:d, temp:33, ph:7.0, do:5, time:'08:00'});
@@ -37,11 +42,16 @@ with sync_playwright() as p:
     sh = pg.inner_text('#pp-sheet')
     check('W1 the weekly form: title, Rev of FH1, Technician + Testing Time lines', 'Fish House Weekly Testing Log' in sh and 'AQU-FR-25-01-02' in sh and 'Technician' in sh and 'Testing Time' in sh, sh[:300])
     heads = ev("[...document.querySelectorAll('#pp-sheet .pp-wt th')].map(x => x.textContent)")
-    check('W2 FH1 columns as its form: NH₃ · NO₂ · NO₃ (no alkalinity)', heads == ['Section', 'NH₃ (mg/L)', 'NO₂ (mg/L)', 'NO₃ (mg/L)', '✔ / ✘', 'Notes / Corrective Action'], heads)
+    check('W2 FH1 columns as its form: NH₃ · NO₂ · NO₃ (no alkalinity)', heads == ['Section', 'NH₃ free (mg/L)', 'NO₂ (mg/L)', 'NO₃ (mg/L)', '✔ / ✘', 'Notes / Corrective Action'], heads)
     check('W3 every section S-01 … S-12, the criteria of the form', ev("document.querySelectorAll('#pp-sheet .pp-wt td.pp-sec').length") == 12 and 'NH₃: < 0.5' in sh and 'NO₂: < 0.3' in sh and 'NO₃: < 50' in sh)
     r1 = ev("[...document.querySelectorAll('#pp-sheet .pp-wt tr')].find(r => (r.querySelector('.pp-sec')||{}).textContent === 'S-01').innerHTML")
     r2 = ev("[...document.querySelectorAll('#pp-sheet .pp-wt tr')].find(r => (r.querySelector('.pp-sec')||{}).textContent === 'S-02').querySelector('.pp-ok').textContent")
-    check('W4 the weekly readings, and ✔ / ✘ against the form (NH₃ 0.8 ≥ 0.5 → ✘)', 'value="0.3"' in r1 and 'value="20"' in r1 and '✔' in r1 and r2 == '✘', (r1[:200], r2))
+    row = lambda s: ev("(() => { var r = [...document.querySelectorAll('#pp-sheet .pp-wt tr')].find(r => (r.querySelector('.pp-sec')||{}).textContent === '%s'); return [r.querySelector('input[data-f=ammonia]').value, r.querySelector('.pp-ok').textContent, r.querySelector('input[data-f=notes]').value]; })()" % s)
+    s1, s2, s3, s4 = row('S-01'), row('S-02'), row('S-03'), row('S-04')
+    check('W4 NH₃ column = FREE ammonia from TAN + that day\'s pH/°C (TAN 0.3, pH 7.4, 28° → 0.005 ✔)', s1[0] == '0.005' and s1[1] == '✔' and 'value="20"' in r1, s1)
+    check('W4b TAN 8 at pH 7.0 / 26° → free 0.048 → ✔ (a total is no longer judged as free)', s4[0] == '0.048' and s4[1] == '✔', s4)
+    check('W4c TAN 4 with yesterday\'s pH 8.6 / 30° → free ≥ 0.5 → ✘', float(s3[0] or 0) >= 0.5 and s3[1] == '✘', s3)
+    check('W4d no pH/°C for the section → NH₃ empty, "?" not ✔, the TAN in the note', s2[0] == '' and s2[1] == '?' and 'TAN 0.8' in s2[2], s2)
     check('W5 the daily reading of the same day is not mixed in; technician from the record', 'value="28"' not in r1 and pg.input_value('#pp-tech') == 'Tech A')
     # ── weekly, FH2 (alkalinity recorded) — its own Rev
     open_form('wqw', 'F2')
@@ -68,7 +78,7 @@ with sync_playwright() as p:
     with pg.expect_download(timeout=60000) as d2: pg.click('#pp-word')
     dx = pydocx.Document(io.BytesIO(open(d2.value.path(), 'rb').read())); t0 = dx.tables[0]
     txt = ' '.join(c.text for r in t0.rows for c in r.cells) + ' ' + ' '.join(c.text for t in dx.sections[0].header.tables for r in t.rows for c in r.cells)
-    check('W12 Word: the weekly form (columns, Rev, technician)', 'NH₃ (mg/L)' in txt and 'Alkalinity (mg/L)' in txt and 'AQU-FR-25-01-01' in txt and 'Tech C' in txt, txt[:300])
+    check('W12 Word: the weekly form (columns, Rev, technician)', 'NH₃ free (mg/L)' in txt and 'Alkalinity (mg/L)' in txt and 'AQU-FR-25-01-01' in txt and 'Tech C' in txt, txt[:300])
     # ── nursery: every nursery farm's sections on one sheet
     open_form('nwq', 'F1')
     sh = pg.inner_text('#pp-sheet')
