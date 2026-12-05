@@ -9883,12 +9883,24 @@ VIEWS['farm-setup'] = renderFarmSetup;
 
 function daFarmName(){ var s = {}; try{ s = getSession() || {}; }catch(e){} var c = {}; try{ c = getSettings() || {}; }catch(e){} return s.farm_name || c.farmName || 'Farm Manager'; }
 
+// Typed confirmations on a phone: an Arabic keyboard types digits as ١٢٣, adds invisible direction marks, a full-width @,
+// or a trailing space/capital — the owner typed the right email and got "not matching" (owner, 2026-12-05). Compare loosely.
+function daConfirmNorm(v){
+  return String(v == null ? '' : v)
+    .replace(/[\u0660-\u0669]/g, function(c){ return String(c.charCodeAt(0) - 0x0660); })
+    .replace(/[\u06F0-\u06F9]/g, function(c){ return String(c.charCodeAt(0) - 0x06F0); })
+    .replace(/[\uFF01-\uFF5E]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u061C\s]/g, '')
+    .toLowerCase();
+}
+function daConfirmMatch(typed, want){ var w = daConfirmNorm(want); return !!w && daConfirmNorm(typed) === w; }
+
 async function adminDeleteUserForever(id){
   var p = _umProfiles.filter(function(x){ return x.id === id; })[0]; if(!p) return;
   if(currentUser && id === currentUser.id){ toast('⚠️ مينفعش تحذف حسابك'); return; }
-  var typed = prompt('⚠️ حذف نهائي لحساب ' + (p.name || p.email) + '\n\nالحساب هيتشال ومش هيقدر يدخل تاني. الإيميل يقدر يتسجل من جديد بعدين.\nالعمليات اللي أدخلها هتفضل في السجل باسمه.\n\nللتأكيد اكتب الإيميل: ' + p.email);
+  var typed = prompt('⚠️ حذف نهائي لحساب ' + (p.name || p.email) + '\n\nالحساب هيتشال ومش هيقدر يدخل تاني. الإيميل يقدر يتسجل من جديد بعدين.\nالعمليات اللي أدخلها هتفضل في السجل باسمه.\n\nللتأكيد اكتب الإيميل: ' + p.email + (p.name ? '\n(أو اكتب اسمه: ' + p.name + ')' : ''));
   if(typed === null) return;
-  if(String(typed).trim().toLowerCase() !== String(p.email).toLowerCase()){ toast('❌ الإيميل مش مطابق — ملغي'); return; }
+  if(!daConfirmMatch(typed, p.email) && !(p.name && daConfirmMatch(typed, p.name))){ toast('❌ الإيميل مش مطابق — ملغي'); return; }
   try{
     await sbFetch('rpc/delete_farm_user', {method:'POST', body: JSON.stringify({p_user_id: id})});
     if(_umEditId === id) _umEditId = null;
