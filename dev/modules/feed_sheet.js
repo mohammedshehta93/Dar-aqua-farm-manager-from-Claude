@@ -146,13 +146,13 @@ function renderFeedSheet(){
       var dz = ft ? null : daFsDefSize(r.unit, st.date), size = ft ? (ft.size || daSizeOf(ft.feed)) : dz.size;   // the size the tank is on (or pinned) — no formula
       if(tot && ft){ meals = {}; meals[g.meals[0]] = ft.fasted ? 'x' : ft.kg; }   // daily total of whatever was recorded
       else if(ft && !Object.keys(meals).length && ft.kg) meals[g.meals[0]] = ft.kg;   // old record without breakdown
-      h += '<tr' + (off ? ' class="fs-off" title="التانك فاضي في التاريخ ده"' : '') + '><td class="fs-tank">' + r.no.label + '</td>'
-        + g.meals.map(function(m, k){ return '<td><input type="text" inputmode="decimal" autocomplete="off" class="fs-m" id="fs-' + i + '-m' + k + '" value="' + daFsCell(meals[m], r.gunit) + '"' + (off || !canFeed ? ' disabled' : '') + '/></td>'; }).join('')
-        + '<td><input type="number" inputmode="numeric" min="1" max="3" step="1" class="fs-sz" id="fs-' + i + '-sz" value="' + daEsc(size || '') + '"' + (dz && dz.pinned ? ' title="📌 الحجم الثابت"' : '') + (off || !canFeed ? ' disabled' : '') + '/></td>'
-        + '<td><input type="text" inputmode="tel" autocomplete="off" class="fs-d" id="fs-' + i + '-d" value="' + (mt ? daEsc(mt.countRaw || mt.count) : '') + '"' + (off || !canMort ? ' disabled' : '') + '/></td>'
+      h += '<tr' + (off ? ' class="fs-off" title="التانك فاضي في الأداة في التاريخ ده — لو فيه سمك فعلاً اكتب، والإدخال هيروح للمراجعة"' : '') + '><td class="fs-tank">' + r.no.label + '</td>'
+        + g.meals.map(function(m, k){ return '<td><input type="text" inputmode="decimal" autocomplete="off" class="fs-m" id="fs-' + i + '-m' + k + '" value="' + daFsCell(meals[m], r.gunit) + '"' + (!canFeed ? ' disabled' : '') + '/></td>'; }).join('')
+        + '<td><input type="number" inputmode="numeric" min="1" max="3" step="1" class="fs-sz" id="fs-' + i + '-sz" value="' + daEsc(size || '') + '"' + (dz && dz.pinned ? ' title="📌 الحجم الثابت"' : '') + (!canFeed ? ' disabled' : '') + '/></td>'
+        + '<td><input type="text" inputmode="tel" autocomplete="off" class="fs-d" id="fs-' + i + '-d" value="' + (mt ? daEsc(mt.countRaw || mt.count) : '') + '"' + (!canMort ? ' disabled' : '') + '/></td>'
         + '<td class="fs-sum" id="fs-' + i + '-sum"></td>'
         + '<td class="fs-note" title="' + daEsc(Object.keys(r.otherWho).length ? 'سجّلها: ' + Object.keys(r.otherWho).join('، ') : '') + '">' + (off ? '' : '<button class="fs-fast" title="متأكلش النهارده (صايم)" onclick="daFsFast(' + i + ')">✕</button> ')
-        + (r.otherKg || r.otherDead ? '⚠️ متسجل من ' + daEsc(Object.keys(r.otherSrc).join(' + ')) + ': ' + (r.otherKg ? daFsNum(r.otherKg) + ' كجم' : '') + (r.otherKg && r.otherDead ? ' · ' : '') + (r.otherDead ? r.otherDead + ' نافق' : '') : '') + (off ? 'فاضي' : '') + '</td></tr>';
+        + (r.otherKg || r.otherDead ? '⚠️ متسجل من ' + daEsc(Object.keys(r.otherSrc).join(' + ')) + ': ' + (r.otherKg ? daFsNum(r.otherKg) + ' كجم' : '') + (r.otherKg && r.otherDead ? ' · ' : '') + (r.otherDead ? r.otherDead + ' نافق' : '') : '') + (off ? '<span class="fs-empty">فاضي في الأداة — هيروح للمراجعة</span>' : '') + '</td></tr>';
     });
     h += '</tbody></table></div></div>';
   });
@@ -296,7 +296,7 @@ async function daFsSave(){
   st.rows.forEach(function(r){
     if(r.i === undefined) return;
     var v = daFsRead(r); if(v.bad){ bad.push(r.no.label + (v.gramsHint ? ' (الجدول ده بالجرام)' : '')); return; }
-    var fid = 'fs-' + r.unit + '-' + st.date, mid = 'fsm-' + r.unit + '-' + st.date;
+    var fid = 'fs-' + r.unit + '-' + st.date, mid = 'fsm-' + r.unit + '-' + st.date, empty = !(r.fish > 0);   // empty in the app that day
     // feeding
     if(v.mealLocked){ /* leave feeding as it is */ }
     else if(v.kg > 0){
@@ -313,13 +313,14 @@ async function daFsSave(){
         var t = Object.assign({id:fid, type:'feeding', date:st.date, unit:r.unit, kg:v.kg, feed:feed, meal:'شيت', meals:v.meals, size:v.size,
           tech:st.tech || '', source:'sheet', at:now, ts:now}, who);
         if(t.byRole === 'worker') t.status = 'pending';
-        var x = validateTX(t);
+        if(empty) t._allowEmpty = true;
+        var x = validateTX(t); delete t._allowEmpty; if(empty) t.emptyTank = true;   // reviewed: the admin records the missing fish-in or deletes it
         if(x.level === 'block'){ blocked.push(r.no.label + ': ' + x.msgs.join(' ')); }
         else { if(x.level === 'warn'){ t.flagged = true; t.flagMsg = x.msgs.join(' · '); if(!t.status) t.status = 'pending'; flagged++; } adds.push(t); }
       }
     } else if(v.anyX){                                   // not fed today (fasting / not fed) — a record, not missing data
       if(r.feedTx){ var f0 = r.feedTx; if(f0.kg !== 0 || !f0.fasted || JSON.stringify(f0.meals || {}) !== JSON.stringify(v.meals)) edits.push({id:fid, ch:{kg:0, fasted:true, meals:v.meals, feed:'', size:''}}); }
-      else { var tf = Object.assign({id:fid, type:'feeding', date:st.date, unit:r.unit, kg:0, fasted:true, feed:'', meal:'شيت', meals:v.meals, size:'', tech:st.tech || '', source:'sheet', at:now, ts:now}, who);
+      else if(!empty){ var tf = Object.assign({id:fid, type:'feeding', date:st.date, unit:r.unit, kg:0, fasted:true, feed:'', meal:'شيت', meals:v.meals, size:'', tech:st.tech || '', source:'sheet', at:now, ts:now}, who);
         if(tf.byRole === 'worker') tf.status = 'pending'; adds.push(tf); }
     } else if(r.feedTx) dels.push(fid);
     // mortality
@@ -329,7 +330,8 @@ async function daFsSave(){
       else {
         var m = Object.assign({id:mid, type:'mortality', date:st.date, unit:r.unit, count:v.dead, countRaw:v.deadRaw, cause:'', tech:st.tech || '', source:'sheet', at:now, ts:now}, who);
         if(m.byRole === 'worker') m.status = 'pending';
-        var y = validateTX(m);
+        if(empty) m._allowEmpty = true;
+        var y = validateTX(m); delete m._allowEmpty; if(empty) m.emptyTank = true;
         if(y.level === 'block'){ blocked.push(r.no.label + ' (نافق): ' + y.msgs.join(' ')); }
         else { if(y.level === 'warn'){ m.flagged = true; m.flagMsg = y.msgs.join(' · '); if(!m.status) m.status = 'pending'; flagged++; } adds.push(m); }
       }
@@ -371,7 +373,7 @@ VIEWS['feed-sheet'] = renderFeedSheet; VIEW_PERMS['feed-sheet'] = 'input_feeding
     + '.fs-t input{width:64px;padding:6px 4px;border:1.5px solid var(--line);border-radius:6px;font:inherit;text-align:center}.fs-t input.fs-sz{width:44px}.fs-t input.fs-d{width:58px}'
     + '.fs-t .fs-fast{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;cursor:pointer;padding:3px 7px;font-size:12px}.fs-t .fs-fast:hover{background:#fee2e2;color:#b91c1c}'
     + '.fs-t input:focus{border-color:var(--teal);outline:none;background:#f0fdfa}.fs-t .fs-sum{font-weight:700;color:var(--deep);min-width:56px;border-left:2px solid var(--line)}.fs-t th.fs-sumh{background:#335c67}'
-    + '.fs-t .fs-note{font-size:11px;color:var(--amber);text-align:left;white-space:nowrap;direction:rtl}.fs-t tr.fs-off td{opacity:.45}'
+    + '.fs-t .fs-note{font-size:11px;color:var(--amber);text-align:left;white-space:nowrap;direction:rtl}.fs-t tr.fs-off td.fs-tank{opacity:.5}.fs-t tr.fs-off input{background:#fffbeb;border-style:dashed}.fs-t .fs-empty{color:#b45309;font-size:10.5px}'
     + '@media(max-width:700px){.fs-t input{width:52px;padding:7px 2px}.fs-t input.fs-sz{width:38px}}';
   document.head.appendChild(c);
 })();
