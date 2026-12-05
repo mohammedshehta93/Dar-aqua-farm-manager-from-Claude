@@ -1,3 +1,4 @@
+import re
 import os, time as _t; os.environ['E2E_PORT'] = '8795'
 from harness import *
 def wait_sync(pg): pg.wait_for_function('() => !!window._cloudSyncDone', timeout=20000); pg.wait_for_timeout(300)
@@ -50,10 +51,20 @@ with sync_playwright() as p:
     A.evaluate("daCloseModal('unit-edit')")
     # Y10 new-version notice
     A.evaluate('_verTag=null; daCheckUpdate()'); A.wait_for_timeout(600)
+    # only the file's date moves (what GitHub Pages does on its own) → same content → no notice, no reload (owner 2026-12-05)
     os.utime(os.path.join(ROOT, 'index.html'), None); _t.sleep(1.2); os.utime(os.path.join(ROOT, 'index.html'), None)
     A.evaluate("window.__beforeUpd = 1; daCheckUpdate()"); A.wait_for_timeout(2500)
+    check('Y11 the page\'s date changed but not its content → no "new version" notice and no reload', A.evaluate("window.__beforeUpd === 1") and not A.is_visible('#upd-banner'))
+    # a real upload: the served page's script differs
+    page_url = A.url.split('#')[0]; orig = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
+    big = max(re.finditer(r'<script>(.*?)</script>', orig, re.S), key=lambda m: len(m.group(1)))   # the app's own script
+    newer = orig[:big.end(1)] + '\n/* newer build */\n' + orig[big.end(1):]
+    A.route(page_url, lambda route, req: route.fulfill(status=200, content_type='text/html; charset=utf-8', body='' if req.method == 'HEAD' else newer,
+        headers={'Last-Modified': 'Wed, 01 Jan 2031 00:00:00 GMT', 'ETag': '"newer"', 'Content-Type': 'text/html; charset=utf-8'}))
+    A.evaluate("window.__beforeUpd = 1; daCheckUpdate()"); A.wait_for_timeout(3500)
     # nothing at risk on A → the new version applies itself (page reloads); with unsaved input it would show the banner instead
     check('Y10 a published update reaches the device (applied by itself when nothing is at risk, else the banner)', A.evaluate("window.__beforeUpd === undefined") or A.is_visible('#upd-banner'))
+    A.unroute(page_url)
     for c in (cA, cB): c.close()
     # Y5 database without the new column still works (full download, old way)
     sb2 = MockSB(); sb2.no_synced_at = True; sb2.add_user('owner@example.com','admin123',role='admin',uid='u-admin')
