@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-05 UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-05 EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -641,6 +641,18 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   English: phrase list + regex rules applied by a MutationObserver (text, placeholder, title) + alert/confirm when
   !isAr; worker guide written in English; language remembered (localStorage da_lang). Covers worker screens only —
   office pages may still show Arabic. Adding a worker-visible Arabic string? add it to DA_EN / DA_EN_RULES.
+- EMPTY-TANK ENTRIES → REVIEW (owner 2026-12-05; module `empty_tank_review.js`, test `e2e_emptyreview`, fsheet S5).
+  Fish-in / transfers reach the app days late, so a tank with fish shows empty (or the reverse). The feed sheet no longer
+  disables rows of tanks the app shows empty (tr.fs-off stays as a marker: dashed amber inputs, "فاضي في الأداة — هيروح
+  للمراجعة"). daFsSave: on such a row (r.fish ≤ 0) feeding / mortality adds carry t._allowEmpty into validateTX, where the
+  timeline problem "التانك فاضي يوم…" becomes a WARN (all other timeline problems still block; other screens unchanged —
+  E0), then emptyTank:true → flagged + pending; "not fed" (X) on such a row records nothing. Review queue (base
+  renderReviewQueue): ordered by daRqOrder (farm → section → tank → day → type), tank first column; emptyTank rows show
+  daEtCell (warning + "📥 سجّل دخول السمك" → #et-modal: transfer from a farm tank with fish that day, or stocking; date
+  defaults to and is capped at the entry's day; addTX transfer_out/in or stocking). rqApprove returns true/false and
+  refuses while daEtStillEmpty (biomass / FCR would be wrong); rqApproveAll skips those and says how many wait. The
+  entries count in feed totals from saving (like any pending entry) — delete them if the tank really was empty.
+  Tests that assumed locked empty rows were updated: fsheet S5, cycles C8 (fs-off marker per date), keys K3/K4.
 - UPDATE NOTICE ONLY ON REAL CHANGES (owner 2026-12-05: the "new version" notice came with no upload). GitHub Pages
   changes the page's ETag / Last-Modified on its own (CDN servers, rebuilds). daCheckUpdate (and mobile_ui's
   daStaleCheck) now call daUpdReal() when the tag/date moves: one GET of the page, DOMParser, compare daPageSig (hash +
