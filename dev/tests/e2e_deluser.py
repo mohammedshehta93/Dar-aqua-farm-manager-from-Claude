@@ -7,6 +7,7 @@ with sync_playwright() as p:
     sb.add_user('owner@example.com','admin123',role='admin',uid='u-admin'); sb.platform.add('u-admin')
     sb.add_user('boss2@example.com','boss1234',role='admin',uid='u-boss2')
     sb.add_user('worker@example.com','work123',role='worker',uid='u-worker')
+    sb.add_user('ali7@example.com','ali12345',role='worker',uid='u-ali')
     sb.farms.append({'id':'farm-x','owner_id':'u-x','name':'Other','active':True,'max_users':10,'expires_at':None})
     sb.add_user('other@x.com','other123',role='worker',uid='u-other',farm='farm-x')
     sb.tx['w1'] = {'id':'w1','farm_id':'farm-main','data':{'id':'w1','type':'feeding','date':'2026-10-20','unit':'F1.S01T01','kg':2,'by':'worker@example.com','byName':'worker','ts':'2026-10-20T08:00:00Z'}}
@@ -20,6 +21,10 @@ with sync_playwright() as p:
     pg.once('dialog', lambda d: d.accept('WORKER@example.com ')); pg.evaluate("adminDeleteUserForever('u-worker')"); pg.wait_for_timeout(800)
     check('D3 user + account deleted permanently', 'u-worker' not in sb.profiles and 'worker@example.com' not in sb.users)
     check('D3 list refreshed', 'worker@example.com' not in pg.inner_text('#um-users-list'))
+    # phone keyboard: Arabic digit, invisible direction mark, full-width @, trailing space (owner, 2026-12-05)
+    pg.once('dialog', lambda d: d.accept('\u200fALI٧＠example.com ')); pg.evaluate("adminDeleteUserForever('u-ali')"); pg.wait_for_timeout(800)
+    check('D9 email typed on an Arabic phone keyboard still matches', 'u-ali' not in sb.profiles, toasts(pg))
+    check('D10 typing the name works too; near-misses still refused', pg.evaluate("daConfirmMatch(' Ali ', 'Ali') && !daConfirmMatch('ali7@example.co', 'ali7@example.com') && !daConfirmMatch('', '') && !daConfirmMatch('x', null)"))
     check('D4 their past entries stay in the record', pg.evaluate("() => getTX().some(t=>t.id==='w1' && t.by==='worker@example.com')"))
     r = pg.evaluate("async () => { try{ await sbFetch('rpc/delete_farm_user',{method:'POST',body:JSON.stringify({p_user_id:'u-other'})}); return 'deleted'; }catch(e){ return e.message; } }")
     check('D5 cannot delete a user of another farm', r != 'deleted' and 'u-other' in sb.profiles, r)
