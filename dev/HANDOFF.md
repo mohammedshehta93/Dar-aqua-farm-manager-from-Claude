@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-05 PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-05 FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -641,6 +641,12 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   English: phrase list + regex rules applied by a MutationObserver (text, placeholder, title) + alert/confirm when
   !isAr; worker guide written in English; language remembered (localStorage da_lang). Covers worker screens only —
   office pages may still show Arabic. Adding a worker-visible Arabic string? add it to DA_EN / DA_EN_RULES.
+- FEEDS GIVEN + TIMES (owner 2026-12-05; feed_sheet.js + paper_print.js daPpFeedDay, test `e2e_feedtimes`). In the
+  feed sheet's daily-TOTAL mode each section group shows "🕐 علفات النهارده: − n +" and n time boxes (#fs-ftbox-<gi>,
+  st.ft[gi], reset per farm|date; starts from the records' feedTimes, else the group's set times). ± changes the boxes
+  in place (typed numbers stay). Saved on every feeding record of the group as feedTimes (new records and edits; a
+  change of times alone is saved). Print: a group's times for a day = the first non-fasted record's feedTimes, else the
+  group's set times; the total splits over that count (daPpMeals). Meals mode is unchanged (fixed headers).
 - PRINT: WEEKLY + NURSERY TESTING LOGS (owner 2026-12-05; paper_print.js, test `e2e_paperprint2`). st.kind = feed | wq |
   wqw (Fish House Weekly Testing Log: NH₃ · NO₂ · NO₃, + Alkalinity only when the farm has alkalinity records — FH1's
   form has none, FH2's has it; Technician + Testing Time lines; criteria NH₃ < 0.5 · NO₂ < 0.3 · NO₃ < 50 · Alk 80–150
