@@ -47,7 +47,9 @@ with sync_playwright() as p:
     check('C11 one reading only → fail: the form needs 3 consecutive stable readings', one['result'] == 'fail' and any('3 consecutive' in w for w in one['why']), one)
     three = ev("daClbEvalDo({temp:'29', rows:[{read:'7.92', ref:'7.73'}, {read:'7.80', ref:'7.73'}, {read:'7.75', ref:'7.73'}]})")
     check('C12 three stable readings within ±0.3 at 29 °C → pass', three['result'] == 'pass', three)
-    check('C13 water 31 °C → fail (26–30)', ev("daClbEvalDo({temp:'31', rows:[{read:'7.7', ref:'7.7'}, {read:'7.7', ref:'7.7'}, {read:'7.7', ref:'7.7'}]}).result") == 'fail')
+    w31 = ev("daClbEvalDo({temp:'31', rows:[{read:'7.7', ref:'7.7'}, {read:'7.7', ref:'7.7'}, {read:'7.7', ref:'7.7'}]})")
+    check('C13 water 31 °C → still pass, with a note (outside the usual 26–30) — temperature is not a pass/fail rule', w31['result'] == 'pass' and any('26–30' in x for x in w31['notes']), w31)
+    check('C13b probe temperature not stable → fail', ev("daClbEvalDo({temp:'28', tempStable:'no', rows:[{read:'7.8', ref:'7.8'}, {read:'7.8', ref:'7.8'}, {read:'7.8', ref:'7.8'}]}).result") == 'fail')
     # the DO form: "use reference" fills the three rows
     ev("daClbOpen('cal', 'do1')"); pg.wait_for_timeout(300)
     pg.fill('#cal-f-temp', '29'); pg.fill('#cal-f-salinity', '0.4'); pg.wait_for_timeout(100)
@@ -78,7 +80,7 @@ with sync_playwright() as p:
     check('C20b the DO form prints with the saturation table as page 2 (20–35 °C)', ev("document.getElementById('cal-frame').contentWindow.document.querySelectorAll('.cal-pg').length") == 2 and 'DO Saturation Table' in pr2 and '35.0' in pr2 and '9.09' in pr2, pr2[-300:])
     ev("daClbPrintSat()"); pg.wait_for_timeout(500)
     check('C20c the table prints on its own too', ev("document.getElementById('cal-frame').contentWindow.document.querySelectorAll('.cal-pg').length") == 1 and 'DO Saturation Table' in ev("document.getElementById('cal-frame').contentWindow.document.body.innerText"))
-    check('C20 blank DO form: device details filled, readings empty, nothing ticked', 'DO Meter — Calibration Record' in pr2 and 'H-TEST' in pr2 and 'P-TEST' in pr2 and '3 consecutive stables' in pr2 and '☑' not in pr2, pr2[:300])
+    check('C20 blank DO form: device details filled, readings empty, nothing ticked', 'DO Meter — Calibration Record' in pr2 and 'H-TEST' in pr2 and 'P-TEST' in pr2 and '3 consecutive stables' in pr2 and 'Stable before calibration' in pr2 and '26–30' not in pr2 and '☑' not in pr2, pr2[:300])
     # kit renewal: a new box clears the alert
     ev("daClbOpen('edit', 'k2')"); pg.wait_for_timeout(200)
     pg.fill('#cal-e-lot', 'L9'); pg.fill('#cal-e-expiry', ev("daAddDays(daToday(), 300)")); pg.click('#cal-e-save'); pg.wait_for_timeout(300)
