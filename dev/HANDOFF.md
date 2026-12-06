@@ -651,6 +651,9 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   calibrate): due ≤ warn days → warn; today / overdue / last failed → critical; never → warn; kit expiry ≤ kitWarn →
   warn, expired → critical; plus a 🎯 chip on the one-page dashboard. Print = the company form (Calibration_Record.docx:
   DO page, pH & EC page), filled from a record or blank with the meter's details. No push to phones yet (in-app only).
+  DO SATURATION TABLE (owner 2026-12-06): daClbSatTable — mg/L at 100 % air saturation, 760 mmHg, 0.5 °C steps,
+  salinity 0 / 0.5 / 1 / 2 ppt (+ the typed salinity). On the DO form (folded; the typed temperature's row lit, live),
+  printed as page 2 of every DO form (20–35 °C), and alone from "📊 جدول المرجع" on a DO meter (daClbPrintSat).
 - WEEKLY PRINT: FREE NH₃ (owner 2026-12-05; paper_print.js daPpFreeNH3 / daPpOk, test e2e_paperprint2 W4–W4d). The
   weekly sheet stores TAN; the printed NH₃ column is now FREE ammonia = TAN × fraction from the section's pH/°C of that
   day or the 3 before (daNH3Pair, same as the alerts), judged against the form's < 0.5. No pH/°C → cell empty, ✔/✘
