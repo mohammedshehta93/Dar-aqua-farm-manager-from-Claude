@@ -19706,8 +19706,9 @@ var DA_CLB_KITS = {ammonia:'Ammonia (TAN)', ph:'pH', kh:'KH (alkalinity)', nitri
 var DA_CLB_HOW = {
   phec:['نضّف الإلكترود بمية مقطرة ونشّفه بمنديل من غير ما تحكّه', 'pH: حطه في بافر 7.00 لحد ما القراية تثبت واعمل المعايرة، وبعدين بافر 4.00', 'القراية لازم تبقى في حدود ±0.05 من قيمة البافر وثابتة',
     'EC: اشطف وحطه في المحلول القياسي (Low) لحد ما يثبت واعمل المعايرة — والـ High لو موجود', 'القراية في حدود ±2% من قيمة المحلول', 'رجّع الإلكترود في محلول التخزين وسجّل'],
-  do:['اتأكد إن الممبرين سليمة ومفيهاش فقاعات ونضّف البروب', 'معايرة هوا (100%): البروب في الهوا الرطب قريب من المية لحد ما القراية تثبت', 'اكتب حرارة المية والملوحة — الأداة بتحسب القيمة المرجعية من جدول التشبع',
-    'سجّل 3 قرايات ثابتة ورا بعض: الفرق عن المرجع ≤ ±0.3 mg/L', 'حرارة المية لازم تبقى بين 26 و 30 °م'],
+  do:['اتأكد إن الممبرين سليمة ونضيفة ومفيهاش نقط مية من برة', 'حط البروب في هوا رطب في الضل قريب من سطح المية — بعيد عن الشمس والهوا الشديد',
+    'استنى لحد ما قراية الحرارة على الجهاز تثبت (كام دقيقة) وبعدين اعمل معايرة الهوا (100%)', 'اكتب حرارة المية والملوحة — الأداة بتحسب القيمة المرجعية من جدول التشبع',
+    'سجّل 3 قرايات ثابتة ورا بعض: الفرق عن المرجع ≤ ±0.3 mg/L'],
   kit:['شوف تاريخ الانتهاء ورقم التشغيلة (Lot) على العلبة', 'لما تفتح علبة جديدة سجّل تاريخ الفتح والتشغيلة', 'الكيت المنتهي نتايجه مش موثوقة — غيّره قبل ما ينتهي']};
 function daClbCfg(){ var c = {}; try{ c = JSON.parse(localStorage.getItem(DA_CLB_KEY) || '{}') || {}; }catch(e){}
   c.devices = Array.isArray(c.devices) ? c.devices : []; c.warn = c.warn != null ? +c.warn : 2; c.kitWarn = c.kitWarn != null ? +c.kitWarn : 30; return c; }
@@ -19764,8 +19765,10 @@ function daClbEvalDo(d){
     if(!ok) out.why.push('Reading ' + (i + 1) + ': ' + (r.stable === 'no' ? 'not stable' : 'difference ' + (diff >= 0 ? '+' : '') + diff.toFixed(2) + ' outside ±0.3')); });
   if(!n) return out;
   if(n < 3) out.why.push(n + ' reading' + (n > 1 ? 's' : '') + ' — the form needs 3 consecutive stable readings');
-  if(t !== null && (t < 26 || t > 30)) out.why.push('Water ' + t + ' °C outside 26–30 °C');
-  out.result = n >= 3 && okN === n && !(t !== null && (t < 26 || t > 30)) ? 'pass' : 'fail';
+  if(d.tempStable === 'no') out.why.push('Probe temperature not stable before calibration');
+  // water temperature: a note, not a failure (owner 2026-12-06) — the meter compensates; what matters is a settled probe
+  out.notes = t !== null && (t < 26 || t > 30) ? ['Water ' + t + ' °C — outside the usual 26–30 °C'] : [];
+  out.result = n >= 3 && okN === n && d.tempStable !== 'no' ? 'pass' : 'fail';
   return out;
 }
 function daClbEval(kind, d){ return kind === 'do' ? daClbEvalDo(d) : daClbEvalPhec(d); }
@@ -19876,7 +19879,7 @@ function daClbEditOff(){ var s = daClbSt(), c = daClbCfg(); if(!confirm('تشي�
 function daClbBlank(dev){
   var me = (getSession() || {}).name || '';
   var f = {date:daToday(), time:new Date().toTimeString().slice(0, 5), tech:me, location:dev.location || '', temp:'', corrective:'', verified:me};
-  if(dev.kind === 'do') return Object.assign(f, {method:'air', salinity:'', rows:[{}, {}, {}], probeStart:dev.probeStart || '', membrane:dev.membrane || ''});
+  if(dev.kind === 'do') return Object.assign(f, {method:'air', salinity:'', tempStable:'yes', rows:[{}, {}, {}], probeStart:dev.probeStart || '', membrane:dev.membrane || ''});
   return Object.assign(f, {ph4:{}, ph7:{}, electrode:'good', storage:'yes', eCleaned:'yes', ecLo:{std:'', read:'', adj:'', stable:'yes'}, ecHi:{}, probe:'good', pCleaned:'yes', comp:'auto', ecCorrective:''});
 }
 function daClbFormHTML(s){
@@ -19892,7 +19895,7 @@ function daClbFormHTML(s){
     + '<div class="card" style="margin-bottom:10px"><div style="' + grid + '">' + daClbFld('التاريخ', T('date', '', ' type="date" max="' + daToday() + '"')) + daClbFld('الوقت', T('time', '', ' type="time"')) + daClbFld('الفني (Technician)', T('tech'))
     + daClbFld('المكان', T('location')) + daClbFld('حرارة المية °م', N('temp', '28'));
   if(k === 'do') h += daClbFld('الملوحة ppt', N('salinity', '0.4')) + daClbFld('طريقة المعايرة', Sel('method', [['air', 'Air (100% saturation)'], ['zero', 'Zero-point (Na₂SO₃)']]))
-    + daClbFld('Membrane Last Replaced', T('membrane', '', ' type="date"'));
+    + daClbFld('Membrane Last Replaced', T('membrane', '', ' type="date"')) + daClbFld('حرارة البروب ثبتت قبل المعايرة؟', Y('tempStable'));
   h += '</div></div>';
   if(k === 'do'){
     var ref = f.method === 'air' ? daClbDoSat(f.temp, f.salinity) : 0;
@@ -19938,6 +19941,7 @@ function daClbLive(){
   box.innerHTML = !E.result ? '⏳ اكتب القرايات' : (E.result === 'pass' ? '✅ Pass' : '❌ Fail')
     + (dev.kind !== 'do' ? ' <span style="font-weight:400;font-size:12px">(pH: ' + (E.ph || '—') + ' · EC: ' + (E.ec || '—') + (E.single ? ', single-point' : '') + ')</span>' : '')
     + (E.why.length ? '<div style="font-weight:400;font-size:12px;margin-top:4px" dir="ltr">' + E.why.map(daEsc).join('<br>') + '</div>' : '')
+    + (E.notes && E.notes.length ? '<div style="font-weight:400;font-size:12px;margin-top:4px;color:#b45309" dir="ltr">⚠️ ' + E.notes.map(daEsc).join('<br>') + '</div>' : '')
     + '<div style="font-weight:400;font-size:12px;margin-top:4px">المعايرة الجاية: <b>' + daPpDmyC(nx) + '</b>' + (E.result === 'fail' ? ' — وهيفضل التنبيه أحمر لحد معايرة ناجحة' : '') + '</div>';
 }
 function daClbSaveRec(andPrint){
@@ -19947,7 +19951,7 @@ function daClbSaveRec(andPrint){
   var id = 'cal-' + dev.id + '-' + f.date + '-' + Date.now().toString(36);
   var rec = {id:id, type:'calibration', unit:'', farm:'', date:f.date, time:f.time || '', device:dev.id, kind:dev.kind, devName:daClbName(dev),
     dev:{model:dev.model || '', serial:dev.serial || '', probeSerial:dev.probeSerial || '', probeMfg:dev.probeMfg || ''}, form:JSON.parse(JSON.stringify(f)),
-    result:E.result, ph:E.ph || '', ec:E.ec || '', why:E.why, next:daAddDays(f.date, +dev.every || 15), status:'ok', _skipValidation:true};
+    result:E.result, ph:E.ph || '', ec:E.ec || '', why:E.why, notes:E.notes || [], next:daAddDays(f.date, +dev.every || 15), status:'ok', _skipValidation:true};
   addTX(rec);
   if(dev.kind === 'do' && (f.membrane || f.probeStart)){ var c = daClbCfg(); c.devices.forEach(function(d){ if(d.id === dev.id){ if(f.membrane) d.membrane = f.membrane; if(f.probeStart) d.probeStart = f.probeStart; } }); daClbSave(c); }
   if(window._daActiveTab) window._daActiveTab.dirty = false;
@@ -19991,9 +19995,11 @@ function daClbPrintPage(dev, rec){
       + '<tr><td class="l">Probe Start Date</td><td>' + daPpDmyC(f.probeStart || dev.probeStart || '') + '</td><td class="l">Membrane Last Replaced</td><td>' + daPpDmyC(f.membrane || dev.membrane || '') + '</td></tr>'
       + '<tr><td class="l">Calibration Method</td><td style="text-align:left">' + daClbBox(f.method === 'air') + ' Air (100% saturation)<br>' + daClbBox(f.method === 'zero') + ' Zero-point (Na₂SO₃ solution)</td><td class="l">Salinity (ppt)</td><td>' + v(f.salinity) + '</td></tr></table>'
       + '<h3>2. Calibration Readings</h3><div class="m">Method: Single-point air calibration (100% sat.) or zero-point using sodium sulphite solution</div>'
+      + '<div class="cal-note" style="margin:0 0 .12cm">Probe temperature stable before calibration: ' + (rec ? daClbBox(f.tempStable !== 'no') + ' Yes &nbsp; ' + daClbBox(f.tempStable === 'no') + ' No' : '☐ Yes &nbsp; ☐ No') + '</div>'
       + '<table class="cal-t"><tr><th>Reading #</th><th>Time</th><th>Meter Reading (mg/L)</th><th>Reference Value (mg/L)</th><th>Difference</th><th>Stable? (✓/✗)</th><th>Accepted? (✓/✗)</th></tr>'
       + [0, 1, 2].map(function(i){ var r = (f.rows || [])[i] || {}, e = (E.rows || [])[i]; return '<tr><td>' + (i + 1) + '</td><td>' + v(r.time) + '</td><td>' + v(r.read) + '</td><td>' + v(r.ref) + '</td><td>' + (e ? (e.diff >= 0 ? '+' : '') + e.diff.toFixed(2) : '') + '</td><td>' + (e ? yn(r.stable) : '') + '</td><td>' + (e ? okm(e.ok ? 'ok' : 'bad') : '') + '</td></tr>'; }).join('') + '</table>'
-      + '<h3>3. Acceptance Criteria</h3><table class="cal-crit"><tr><td>Temp Range<b>26–30 °C</b></td><td>Acceptance<b>Difference ≤ ±0.3 mg/L</b></td><td>Reference<b>DO Saturation Table</b></td><td>Min. Readings<b>3 consecutive stables</b></td></tr></table>'
+      + (rec && E.notes && E.notes.length ? '<div class="cal-note">Note → ' + E.notes.map(daEsc).join(' · ') + '</div>' : '')
+      + '<h3>3. Acceptance Criteria</h3><table class="cal-crit"><tr><td>Probe Temperature<b>Stable before calibration</b></td><td>Acceptance<b>Difference ≤ ±0.3 mg/L</b></td><td>Reference<b>DO Saturation Table</b></td><td>Min. Readings<b>3 consecutive stables</b></td></tr></table>'
       + '<h3>4. Result &amp; Sign-off</h3>' + sign(rec && rec.result, [f.corrective].concat(rec && rec.result === 'fail' ? rec.why || [] : []).filter(Boolean).join(' · '), rec && rec.next);
   } else {
     var E2 = E.rows || {}, prow = function(k, label, buf){ var r = f[k] || {}; return '<tr><td style="text-align:left">' + label + '</td><td>' + buf + '</td><td>' + v(r.read) + '</td><td>' + v(r.adj) + '</td><td>' + (r.read ? yn(r.stable) : '') + '</td><td>±0.05</td><td>' + okm(E2[k]) + '</td></tr>'; };
