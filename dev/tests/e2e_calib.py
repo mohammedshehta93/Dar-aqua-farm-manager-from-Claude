@@ -53,6 +53,9 @@ with sync_playwright() as p:
     pg.fill('#cal-f-temp', '29'); pg.fill('#cal-f-salinity', '0.4'); pg.wait_for_timeout(100)
     pg.click('#cal-ref-hint a'); pg.wait_for_timeout(100)
     check('C14 the reference from the saturation table fills the 3 rows', ev("[0,1,2].every(i => document.getElementById('cal-f-rows-' + i + '-ref').value === String(daClbDoSat(29, 0.4)))"))
+    tb = ev("(() => { var t = document.getElementById('cal-sat-tbl'); var on = t.querySelector('.cal-sat-on'); return [!!document.getElementById('cal-sat-box'), on ? on.textContent : '', t.textContent.indexOf('0.4 ppt') >= 0]; })()")
+    check('C14b the reference table is on the DO form; the typed temperature (29) is lit, with the typed salinity as a column', tb[0] and tb[1].startswith('29.0') and str(sat) in tb[1] and tb[2], tb)
+    check('C14c table values = the standard (25 °C fresh 8.26, 30 °C fresh 7.56)', ev("daClbDoSat(25, 0)") == 8.26 and ev("daClbDoSat(30, 0)") == 7.56)
     # alerts: an old pass (overdue), kits expiring / expired
     ev("""addTX({id:'cal-do-old', type:'calibration', unit:'', farm:'', date:daAddDays(daToday(), -20), device:'do1', kind:'do', result:'pass', next:daAddDays(daToday(), -5), form:{}, _skipValidation:true})""")
     A = ev("generateAlerts().filter(a => a.cal).map(a => [a.cal, a.level])")
@@ -72,6 +75,9 @@ with sync_playwright() as p:
     check('C19 printed pH & EC form: title, serial, readings, Pass ticked, single-point note, next due', 'pH & EC Meter — Calibration Record' in pr and 'SN-TEST-001' in pr and '6.98' in pr and '☑ Pass' in pr and 'single-point' in pr and ev("daPpDmyC(daAddDays(daToday(), 15))") in pr, pr[:400])
     ev("daClbPrint('do1', null)"); pg.wait_for_timeout(600)
     pr2 = ev("document.getElementById('cal-frame').contentWindow.document.body.innerText")
+    check('C20b the DO form prints with the saturation table as page 2 (20–35 °C)', ev("document.getElementById('cal-frame').contentWindow.document.querySelectorAll('.cal-pg').length") == 2 and 'DO Saturation Table' in pr2 and '35.0' in pr2 and '9.09' in pr2, pr2[-300:])
+    ev("daClbPrintSat()"); pg.wait_for_timeout(500)
+    check('C20c the table prints on its own too', ev("document.getElementById('cal-frame').contentWindow.document.querySelectorAll('.cal-pg').length") == 1 and 'DO Saturation Table' in ev("document.getElementById('cal-frame').contentWindow.document.body.innerText"))
     check('C20 blank DO form: device details filled, readings empty, nothing ticked', 'DO Meter — Calibration Record' in pr2 and 'H-TEST' in pr2 and 'P-TEST' in pr2 and '3 consecutive stables' in pr2 and '☑' not in pr2, pr2[:300])
     # kit renewal: a new box clears the alert
     ev("daClbOpen('edit', 'k2')"); pg.wait_for_timeout(200)
