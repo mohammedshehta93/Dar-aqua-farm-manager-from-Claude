@@ -19725,6 +19725,19 @@ function daClbDoSat(temp, sal){
   var ln = -139.34411 + 1.575701e5 / T - 6.642308e7 / (T * T) + 1.2438e10 / (T * T * T) - 8.621949e11 / (T * T * T * T) - s * (1.7674e-2 - 10.754 / T + 2140.7 / (T * T));
   return +Math.exp(ln).toFixed(2);
 }
+// the reference table (owner 2026-12-06): mg/L at 100 % air saturation, 760 mmHg, by water temperature (0.5 °C steps)
+// and salinity. On the DO calibration screen (the row of the typed temperature lit) and printed as page 2 of the DO form.
+var DA_CLB_SAT_SAL = [0, 0.5, 1, 2];
+function daClbSatTable(print, temp, sal){
+  var t0 = daClbN(temp), rows = [], cols = DA_CLB_SAT_SAL.slice(), sv = daClbN(sal);
+  if(sv !== null && cols.indexOf(sv) < 0){ cols.push(sv); cols.sort(function(a, b){ return a - b; }); }
+  for(var t = print ? 20 : 24; t <= (print ? 35 : 33) + 1e-9; t += 0.5) rows.push(+t.toFixed(1));
+  var near = t0 === null ? null : rows.reduce(function(a, r){ return a === null || Math.abs(r - t0) < Math.abs(a - t0) ? r : a; }, null);
+  var cs = print ? 'border:1px solid #000;padding:1px 4px!important;font-size:8.5pt;height:.46cm;text-align:center' : 'padding:4px 6px;border-bottom:1px solid var(--line);text-align:center;font-size:12px';
+  var hs = print ? cs + ';background:#d9d9d9;font-weight:700' : cs + ';background:var(--light);font-weight:800';
+  return '<table class="cal-sat" style="width:100%;border-collapse:collapse;table-layout:fixed" dir="ltr"><tr><th style="' + hs + '">Temp (°C)</th>' + cols.map(function(c){ return '<th style="' + hs + (c === sv ? ';color:#0f766e' : '') + '">' + c + ' ppt</th>'; }).join('') + '</tr>'
+    + rows.map(function(r){ var on = r === near && !print; return '<tr' + (on ? ' class="cal-sat-on" style="background:#ccfbf1;font-weight:800"' : '') + '><td style="' + cs + ';font-weight:700">' + r.toFixed(1) + '</td>' + cols.map(function(c){ return '<td style="' + cs + (c === sv && !print ? ';background:#f0fdfa' : '') + (on && c === sv ? ';background:#99f6e4' : '') + '">' + daClbDoSat(r, c).toFixed(2) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+}
 // ── the verdicts (same criteria as the paper form) ──
 function daClbEvalPhec(d){
   var out = {rows:{}, ph:'', ec:'', why:[]};
@@ -19807,7 +19820,8 @@ function renderCalib(){
         + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'
         + (kind !== 'kit' ? '<button class="cal-go" onclick="daClbOpen(&quot;cal&quot;,&quot;' + daEsc(d.id) + '&quot;)" style="padding:8px 14px;border:0;border-radius:8px;background:var(--teal);color:#fff;font:inherit;font-weight:800;cursor:pointer">✍️ سجّل معايرة</button>'
           + '<button class="cal-blank" onclick="daClbPrint(&quot;' + daEsc(d.id) + '&quot;,null)" style="' + daClbBtn() + '">🖨️ فورم فاضي</button>'
-          + '<button class="cal-hist" onclick="daClbOpen(&quot;hist&quot;,&quot;' + daEsc(d.id) + '&quot;)" style="' + daClbBtn() + '">📜 السجل</button>' : '')
+          + '<button class="cal-hist" onclick="daClbOpen(&quot;hist&quot;,&quot;' + daEsc(d.id) + '&quot;)" style="' + daClbBtn() + '">📜 السجل</button>'
+          + (kind === 'do' ? '<button class="cal-sat-print" onclick="daClbPrintSat()" style="' + daClbBtn() + '">📊 جدول المرجع</button>' : '') : '')
         + '<button class="cal-edit" onclick="daClbOpen(&quot;edit&quot;,&quot;' + daEsc(d.id) + '&quot;)" style="' + daClbBtn() + '">✏️ ' + (kind === 'kit' ? 'تعديل / علبة جديدة' : 'تعديل') + '</button></div>'
         + '<details style="margin-top:8px;font-size:12px"><summary style="cursor:pointer;color:var(--teal);font-weight:700">📋 الطريقة</summary><ol style="margin:6px 0 0;padding-inline-start:20px;line-height:1.8">'
         + DA_CLB_HOW[kind].map(function(x){ return '<li>' + daEsc(x) + '</li>'; }).join('') + '</ol></details></div>'; }); });
@@ -19886,7 +19900,8 @@ function daClbFormHTML(s){
       + '<div style="font-size:12px;color:var(--muted);margin-bottom:8px" id="cal-ref-hint">' + (f.method === 'air' ? (ref != null ? 'القيمة المرجعية من جدول التشبع عند ' + f.temp + '°م و ' + (f.salinity || 0) + ' ppt = <b dir="ltr">' + ref + ' mg/L</b> — <a href="#" onclick="daClbUseRef();return false">حطها في القرايات</a>' : 'اكتب حرارة المية عشان الأداة تحسب القيمة المرجعية') : 'Zero-point: القيمة المرجعية 0') + '</div>'
       + '<table class="cal-rt" style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup><col style="width:7%"/><col style="width:19%"/><col style="width:19%"/><col style="width:19%"/><col style="width:14%"/><col style="width:13%"/><col style="width:9%"/></colgroup><tr><th style="' + th + '">#</th><th style="' + th + '">Time</th><th style="' + th + '">Meter</th><th style="' + th + '">Ref.</th><th style="' + th + '">Diff.</th><th style="' + th + '">Stable</th><th style="' + th + '">OK</th></tr>'
       + [0, 1, 2].map(function(i){ return '<tr><td style="' + td + ';text-align:center;font-weight:700">' + (i + 1) + '</td><td style="' + td + '">' + T('rows.' + i + '.time', '12:00', ' inputmode="numeric" dir="ltr"') + '</td><td style="' + td + '">' + N('rows.' + i + '.read') + '</td><td style="' + td + '">' + N('rows.' + i + '.ref') + '</td><td style="' + td + ';text-align:center" dir="ltr" id="cal-diff-' + i + '"></td><td style="' + td + ';text-align:center">' + Y('rows.' + i + '.stable') + '</td><td style="' + td + ';text-align:center;font-weight:800" id="cal-acc-' + i + '"></td></tr>'; }).join('')
-      + '</table><div style="font-size:11px;color:var(--muted);margin-top:4px">mg/L</div></div>';
+      + '</table><div style="font-size:11px;color:var(--muted);margin-top:4px">mg/L</div>'
+      + '<details id="cal-sat-box" style="margin-top:10px"><summary style="cursor:pointer;color:var(--teal);font-weight:800;font-size:13px">📊 جدول المرجع — الأكسجين عند التشبع 100% لكل حرارة</summary><div style="font-size:11px;color:var(--muted);margin:6px 0">mg/L عند 760 mmHg (مستوى سطح البحر) — السطر الملوّن = حرارة المية اللي كتبتها</div><div id="cal-sat-tbl" style="max-height:340px;overflow-y:auto">' + daClbSatTable(false, f.temp, f.salinity) + '</div></details></div>';
   } else {
     var row = function(key, label, buf, kind2){ return '<tr><td style="' + td + ';font-weight:700">' + label + '</td><td style="' + td + '">' + (kind2 === 'ec' ? N(key + '.std', key === 'ecHi' ? 'N/A' : '6.44') : '<b dir="ltr">' + buf + '</b>') + '</td><td style="' + td + '">' + N(key + '.read') + '</td><td style="' + td + '">' + N(key + '.adj') + '</td><td style="' + td + ';text-align:center">' + Y(key + '.stable') + '</td><td style="' + td + ';text-align:center;font-size:12px">' + (kind2 === 'ec' ? '±2%' : '±0.05') + '</td><td style="' + td + ';text-align:center;font-weight:800;font-size:11px" dir="ltr" id="cal-ok-' + key + '"></td></tr>'; };
     var hd = function(a){ return '<colgroup><col style="width:20%"/><col style="width:16%"/><col style="width:16%"/><col style="width:16%"/><col style="width:12%"/><col style="width:9%"/><col style="width:11%"/></colgroup><tr><th style="' + th + '">' + a + '</th><th style="' + th + '">Value</th><th style="' + th + '">Meter</th><th style="' + th + '">Adjusted</th><th style="' + th + '">Stable</th><th style="' + th + ';font-size:10px">Range</th><th style="' + th + '">OK</th></tr>'; };
@@ -19905,6 +19920,7 @@ function daClbGet(o, path){ return path.split('.').reduce(function(a, k){ return
 function daClbF(path, v){ var s = daClbSt(), f = s.f, p = path.split('.'), o = f; for(var i = 0; i < p.length - 1; i++){ o[p[i]] = o[p[i]] || (/^\d+$/.test(p[i + 1]) ? [] : {}); o = o[p[i]]; } o[p[p.length - 1]] = v;
   if(window._daActiveTab) window._daActiveTab.dirty = true;
   if(path === 'method' || ((path === 'temp' || path === 'salinity') && daClbDev(s.dev).kind === 'do')){ var hint = document.getElementById('cal-ref-hint'); if(path === 'method') return show('calib', true);
+    var stb = document.getElementById('cal-sat-tbl'); if(stb){ stb.innerHTML = daClbSatTable(false, f.temp, f.salinity); var on = stb.querySelector('.cal-sat-on'); if(on) stb.scrollTop = Math.max(0, on.offsetTop - 120); }
     var ref = daClbDoSat(f.temp, f.salinity); if(hint) hint.innerHTML = ref != null ? 'القيمة المرجعية من جدول التشبع عند ' + daEsc(f.temp) + '°م و ' + daEsc(f.salinity || 0) + ' ppt = <b dir="ltr">' + ref + ' mg/L</b> — <a href="#" onclick="daClbUseRef();return false">حطها في القرايات</a>' : 'اكتب حرارة المية عشان الأداة تحسب القيمة المرجعية'; }
   daClbLive(); }
 function daClbTog(path, b){ var v = daClbGet(daClbSt().f, path) === 'no' ? 'yes' : 'no'; daClbF(path, v);
@@ -19954,7 +19970,7 @@ function daClbPrintCss(){
   return '.cal-pg{width:21cm;min-height:29.7cm;padding:1.3cm 1.2cm 1cm;font-size:9.5pt}.cal-pg .pp-hd{width:100%}.cal-pg h3{font-size:10.5pt;margin:.45cm 0 .15cm;color:#000}'
     + '.cal-pg .m{font-size:8.5pt;font-style:italic;margin:0 0 .12cm}.cal-t{width:100%;border-collapse:collapse;table-layout:fixed}.cal-t td,.cal-t th{border:1px solid #000;padding:2px 5px!important;height:.62cm;font-size:9pt;text-align:center}'
     + '.cal-t th,.cal-t td.l{background:' + C.gr + ';font-weight:700}.cal-t td.v{font-family:inherit}.cal-crit{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:.1cm}.cal-crit td{background:#262626;color:#fff;text-align:center;padding:5px!important;font-size:9pt;border:1px solid #fff}'
-    + '.cal-crit b{display:block;font-size:10pt}.cal-gap{height:.4cm;border:1px solid #000;background:' + C.gr + ';margin:.3cm 0}.cal-pg .ok{color:#15803d;font-weight:700}.cal-pg .bad{color:#b91c1c;font-weight:700}.cal-note{font-size:8.5pt;margin-top:3px;text-align:left}';
+    + '.cal-crit b{display:block;font-size:10pt}.cal-gap{height:.4cm;border:1px solid #000;background:' + C.gr + ';margin:.3cm 0}.cal-pg .ok{color:#15803d;font-weight:700}.cal-pg .bad{color:#b91c1c;font-weight:700}.cal-note{font-size:8.5pt;margin-top:3px;text-align:left}.cal-pg{page-break-after:always;break-after:page}.cal-pg:last-child{page-break-after:auto;break-after:auto}';
 }
 function daClbBox(on){ return on ? '☑' : '☐'; }
 function daClbPrintPage(dev, rec){
@@ -19996,15 +20012,29 @@ function daClbPrintPage(dev, rec){
       + '<h3>EC Result &amp; Sign-off</h3>' + sign(rec && rec.ec, [f.ecCorrective].concat(rec && rec.ec === 'fail' ? (rec.why || []).filter(function(w){ return /^EC/.test(w); }) : []).filter(Boolean).join(' · '), rec && rec.ec && rec.next)
       + '<h3>Acceptance Criteria Summary</h3><table class="cal-crit"><tr><td>pH 4.0 Buffer<b>±0.05 pH units</b></td><td>pH 7.0 Buffer<b>±0.05 pH units</b></td><td>EC Low Standard<b>±2% certified value</b></td><td>EC High Standard<b>±2% certified value</b></td></tr></table>';
   }
-  return h + '</div>';
+  h += '</div>';
+  if(dev.kind === 'do') h += daClbSatPage(rec ? f.temp : null, rec ? f.salinity : null);
+  return h;
+}
+function daClbSatPage(temp, sal){
+  var logo = typeof daPpLogo === 'function' ? daPpLogo() : '', company = typeof daPpCompany === 'function' ? daPpCompany() : 'Dar Aqua Agriculture';
+  return '<div class="pp-page cal-pg"><table class="pp-hd"><tr><td class="pp-logo">' + (logo ? '<img src="' + daEsc(logo) + '" alt=""/>' : '') + '</td><td class="pp-ttl"><div class="pp-co">' + daEsc(company) + '</div><div class="pp-tt">DO Saturation Table — Reference Values</div></td>'
+    + '<td class="pp-meta"><div class="pp-rev">| Rev.</div><div>Dissolved oxygen at 100% air saturation</div><div>Pressure: 760 mmHg (sea level)</div><div>Unit: mg/L</div></td></tr></table>'
+    + '<div class="m" style="margin:.35cm 0 .2cm">Reference for the DO meter calibration (Section 2 of the DO Meter Calibration Record). Values: APHA 4500-O / Benson &amp; Krause.'
+    + (daClbN(temp) !== null ? ' This calibration: ' + daEsc(temp) + ' °C, ' + daEsc(sal || 0) + ' ppt → <b>' + daClbDoSat(temp, sal).toFixed(2) + ' mg/L</b>.' : '') + '</div>'
+    + daClbSatTable(true, temp, sal) + '</div>';
 }
 function daClbPrintHTML(devId, recId){
   var dev = daClbDev(devId); if(!dev) return null; var rec = recId ? daClbRecs(devId).filter(function(t){ return t.id === recId; })[0] : null;
   return '<!doctype html><html><head><meta charset="utf-8"><title>' + daEsc(daClbName(dev)) + ' — Calibration Record' + (rec ? ' ' + daPpDmyC(rec.date) : '') + '</title><style>@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     + (typeof daPpCss === 'function' ? daPpCss() : '') + daClbPrintCss() + '</style></head><body>' + daClbPrintPage(dev, rec) + '</body></html>';
 }
-function daClbPrint(devId, recId){
-  var html = daClbPrintHTML(devId, recId); if(!html) return; window._calLastPrint = html;
+function daClbPrintSat(){
+  daClbPrint(null, null, '<!doctype html><html><head><meta charset="utf-8"><title>DO Saturation Table</title><style>@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + (typeof daPpCss === 'function' ? daPpCss() : '') + daClbPrintCss() + '</style></head><body>' + daClbSatPage(null, null) + '</body></html>');
+}
+function daClbPrint(devId, recId, ready){
+  var html = ready || daClbPrintHTML(devId, recId); if(!html) return; window._calLastPrint = html;
   var phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
   if(phone){ var w = window.open('', '_blank'); if(!w){ toast('⚠️ المتصفح منع فتح صفحة الطباعة — اسمح بالنوافذ المنبثقة'); return; }
     w.document.open(); w.document.write(html.replace('</body>', '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body>')); w.document.close(); return; }
