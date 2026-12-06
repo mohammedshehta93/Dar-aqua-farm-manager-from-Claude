@@ -646,7 +646,8 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   daracqua_settings_v2_calib {devices, warn:2, kitWarn:30} — serials live there, never in code. The owner calibrates
   (admin, or perm "calibrate"). A calibration = transactions record "calibration" {device, kind, form, result, ph, ec,
   why, next}. Verdicts = the paper form's criteria: pH ±0.05 of buffer 4.00/7.00 + stable; EC ±2% of the standard +
-  stable (high N/A → single-point); DO ±0.3 mg/L, 3 stable readings, water 26–30 °C; DO reference offered from the
+  stable (high N/A → single-point); DO ±0.3 mg/L, 3 stable readings, probe temperature settled (tempStable); water
+  outside 26–30 °C is only a NOTE, not a fail (owner 2026-12-06: the meter compensates); DO reference offered from the
   saturation table (APHA, temp + salinity). Next due = date + every (15). Alerts via generateAlerts (only for who may
   calibrate): due ≤ warn days → warn; today / overdue / last failed → critical; never → warn; kit expiry ≤ kitWarn →
   warn, expired → critical; plus a 🎯 chip on the one-page dashboard. Print = the company form (Calibration_Record.docx:
