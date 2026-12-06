@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -641,6 +641,16 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   English: phrase list + regex rules applied by a MutationObserver (text, placeholder, title) + alert/confirm when
   !isAr; worker guide written in English; language remembered (localStorage da_lang). Covers worker screens only —
   office pages may still show Arabic. Adding a worker-visible Arabic string? add it to DA_EN / DA_EN_RULES.
+- METER CALIBRATION + TEST KITS (owner 2026-12-06; module calibration.js, prefix daClb (daCal* is the date picker), view
+  'calib' in ✏️ entry, test e2e_calib). Meters (pH & EC, DO) and kits (ammonia, pH, KH, nitrite) in the synced setting
+  daracqua_settings_v2_calib {devices, warn:2, kitWarn:30} — serials live there, never in code. The owner calibrates
+  (admin, or perm "calibrate"). A calibration = transactions record "calibration" {device, kind, form, result, ph, ec,
+  why, next}. Verdicts = the paper form's criteria: pH ±0.05 of buffer 4.00/7.00 + stable; EC ±2% of the standard +
+  stable (high N/A → single-point); DO ±0.3 mg/L, 3 stable readings, water 26–30 °C; DO reference offered from the
+  saturation table (APHA, temp + salinity). Next due = date + every (15). Alerts via generateAlerts (only for who may
+  calibrate): due ≤ warn days → warn; today / overdue / last failed → critical; never → warn; kit expiry ≤ kitWarn →
+  warn, expired → critical; plus a 🎯 chip on the one-page dashboard. Print = the company form (Calibration_Record.docx:
+  DO page, pH & EC page), filled from a record or blank with the meter's details. No push to phones yet (in-app only).
 - WEEKLY PRINT: FREE NH₃ (owner 2026-12-05; paper_print.js daPpFreeNH3 / daPpOk, test e2e_paperprint2 W4–W4d). The
   weekly sheet stores TAN; the printed NH₃ column is now FREE ammonia = TAN × fraction from the section's pH/°C of that
   day or the 3 before (daNH3Pair, same as the alerts), judged against the form's < 0.5. No pH/°C → cell empty, ✔/✘
