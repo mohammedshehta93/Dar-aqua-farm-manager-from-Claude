@@ -1,0 +1,121 @@
+# Hatchery phase 2 — the LOT (synthetic tanks / numbers, the repo is public): a collection gives one lot per product
+# (eggs → jar → hapa → moved; fry skip the jar), every quantity an estimate, one stage per worker screen, time and
+# quantity rules, dead needs a reason, unrecorded losses shown, the destination is a real farm tank, the AquaManager
+# code filled later, corrections with a reason, void (never delete), the collection's time moves its lots.
+import os, json; os.environ['E2E_PORT'] = '8894'
+import harness
+harness.DEFAULT_UNITS[:] = [(f'F2.S01T{t:02d}', 500, 100) for t in range(1, 3)]
+from harness import *
+with sync_playwright() as p:
+    BROWSER = p.chromium.launch(); harness_browser[0] = BROWSER
+    sb = MockSB(); sb.add_user('admin@example.com', 'admin123', role='admin', uid='u-admin')
+    sb.add_user('hw@workers.dar-aqua.app', 'work123', role='worker', perms=['hatch_input', 'farm:HT'])
+    c1, pa = new_page(p, sb); login(pa, 'admin@example.com', 'admin123'); pa.wait_for_function('() => !!window._cloudSyncDone', timeout=10000)
+    pa.evaluate("""daFeatSet('hatch', true); let c = daHtCfg(); c.tanks = [{name:'M1',kind:'mate'},{name:'M2',kind:'mate'},{name:'R1',kind:'rest'},{name:'J1',kind:'jar'},{name:'J2',kind:'jar'},{name:'H1',kind:'hapa'},{name:'H2',kind:'hapa'}]; daHtSaveCfg(c);
+      daHtSaveRound('M1', {date:daAddDays(daToday(),-25), females:20, males:8, source:'R1', check:'ok'}); daHtSaveRound('M2', {date:daAddDays(daToday(),-25), females:20, males:8, source:'R1', check:'ok'}); _dataVer++;""")
+    pa.wait_for_timeout(1500)
+    D = lambda n: pa.evaluate(f"daAddDays(daToday(),{n})")
+    d5, d2, d1 = D(-5), D(-2), D(-1)
+    check('P0 jars and hapas are their own kinds — not mating tanks', pa.evaluate("daHtMate().map(t=>t.name).join()") == 'M1,M2' and pa.evaluate("daHtPlaces('jar').length") == 2 and pa.evaluate("daHtPlaces('hapa').length") == 2)
+    c2, pw = new_page(p, sb); pw.set_viewport_size({'width': 390, 'height': 844}); login(pw, 'hw@workers.dar-aqua.app', 'work123'); pw.wait_for_function('() => !!window._cloudSyncDone', timeout=10000); pw.wait_for_timeout(400); pw.evaluate('daTabRefresh()'); pw.wait_for_timeout(1500)
+    pw.evaluate("show('hatch-w')"); pw.wait_for_timeout(300)
+    pw.click('.htw-tank[data-tank="M1"]'); pw.wait_for_timeout(150); pw.click('#htw-collect'); pw.wait_for_timeout(150)
+    pw.fill('#htw-date', d5); pw.dispatch_event('#htw-date', 'change'); pw.wait_for_timeout(200); pw.fill('#htw-time', '08:00')
+    pw.click('.htw-kind[data-v="both"]'); pw.wait_for_timeout(150); pw.fill('#htw-eggs', '5000'); pw.fill('#htw-fry', '800'); pw.click('.htw-method[data-v="volume"]'); pw.wait_for_timeout(150); pw.click('#htw-save'); pw.wait_for_timeout(500)
+    L = pw.evaluate("daHtLots().map(l=>({code:l.code, kind:l.kind, qty:l.qty, cnt:l.qtyCnt, m:l.method, col:!!getTX().find(c=>c.id===l.collect && c.type==='hatch_collect')})).sort((a,b)=>a.code.localeCompare(b.code))")
+    check('P1 "eggs + fry" → two lots <tank>-<date>-1 / -2, quantities estimated, method kept, linked to the collection',
+          L == [{'code':f'M1-{d5}-1', 'kind':'eggs', 'qty':5000, 'cnt':False, 'm':'volume', 'col':True}, {'code':f'M1-{d5}-2', 'kind':'fry', 'qty':800, 'cnt':False, 'm':'volume', 'col':True}], L)
+    lots = pw.evaluate("Object.fromEntries(daHtLots().map(l=>[l.kind, l.id]))"); E, F = lots['eggs'], lots['fry']
+    nxt = pw.evaluate("Object.fromEntries([...document.querySelectorAll('.htw-lot')].map(b=>[b.dataset.id, b.innerText]))")
+    check('P2 the worker\'s home lists the open lots with their next step: eggs → jar, fry → hapa (no jar)', 'دخل الجار' in nxt.get(E, '') and 'دخل الهابا' in nxt.get(F, ''), nxt)
+    # ── jar in ──
+    pw.click(f'.htw-lot[data-id="{E}"]'); pw.wait_for_timeout(200)
+    check('P3 one stage per screen; "in" starts with what was collected (5000)', pw.evaluate("document.getElementById('htw-stage').dataset.stage") == 'jarIn' and pw.input_value('#htw-q') == '5000')
+    pw.fill('#htw-date', d5); pw.dispatch_event('#htw-date', 'change'); pw.wait_for_timeout(150); pw.fill('#htw-time', '07:00'); pw.click('#htw-save'); pw.wait_for_timeout(200)
+    r1 = pw.evaluate(f"!!daHtLotSt(daHtLots().find(l=>l.id==='{E}')).jarIn")
+    pw.fill('#htw-time', '09:00'); pw.fill('#htw-q', '5001'); pw.click('#htw-save'); pw.wait_for_timeout(200)
+    r2 = pw.evaluate(f"!!daHtLotSt(daHtLots().find(l=>l.id==='{E}')).jarIn")
+    check('P4 refused: jar in before the collection; more in than was collected', not r1 and not r2)
+    pw.fill('#htw-q', '5000'); pw.click('.htw-place[data-v="J2"]'); pw.wait_for_timeout(150); pw.click('#htw-save'); pw.wait_for_timeout(400)
+    st = pw.evaluate(f"(x=>x && {{at:x.at, q:x.q, place:x.place, cnt:x.qCnt, by:x.byName, type:x.type}})(daHtLotSt(daHtLots().find(l=>l.id==='{E}')).jarIn)")
+    check('P5 jar in saved as its own record: time, 5000 (estimate), jar J2, who', st == {'at':f'{d5}T09:00', 'q':5000, 'place':'J2', 'cnt':False, 'by':'hw', 'type':'hatch_stage'}, st)
+    # ── jar out ──
+    pw.click(f'.htw-lot[data-id="{E}"]'); pw.wait_for_timeout(200)
+    check('P6 "out" stages are typed (no number filled in), the screen says what there was', pw.input_value('#htw-q') == '' and '5,000' in pw.inner_text('#htw'))
+    pw.fill('#htw-date', d5); pw.dispatch_event('#htw-date', 'change'); pw.wait_for_timeout(150); pw.fill('#htw-time', '08:30'); pw.fill('#htw-q', '3500'); pw.click('#htw-save'); pw.wait_for_timeout(200)
+    a1 = pw.evaluate(f"!!daHtLotSt(daHtLots().find(l=>l.id==='{E}')).jarOut")
+    pw.fill('#htw-date', d2); pw.dispatch_event('#htw-date', 'change'); pw.wait_for_timeout(150); pw.fill('#htw-time', '10:00'); pw.fill('#htw-q', '4000'); pw.fill('#htw-dead', '1200'); pw.fill('#htw-why', 'x'); pw.click('#htw-save'); pw.wait_for_timeout(200)
+    a2 = pw.evaluate(f"!!daHtLotSt(daHtLots().find(l=>l.id==='{E}')).jarOut")
+    pw.fill('#htw-q', '3500'); pw.fill('#htw-dead', '1000'); pw.fill('#htw-why', ''); pw.click('#htw-save'); pw.wait_for_timeout(200)
+    a3 = pw.evaluate(f"!!daHtLotSt(daHtLots().find(l=>l.id==='{E}')).jarOut")
+    check('P7 refused: out before in; out + dead more than went in (4000 + 1200 > 5000); dead without a reason', not a1 and not a2 and not a3)
+    pw.fill('#htw-why', 'fungus'); pw.click('#htw-save'); pw.wait_for_timeout(400)
+    g = pw.evaluate(f"daHtLotGaps(daHtLots().find(l=>l.id==='{E}'))")
+    check('P8 jar out 3500 + 1000 dead → the 500 nobody recorded is shown as a gap (not refused: estimates)', g == [{'stage':'jarOut', 'n':500}], g)
+    # ── hapa in / out, move ──
+    pw.click(f'.htw-lot[data-id="{E}"]'); pw.wait_for_timeout(200)
+    check('P9 hapa in starts with what came out of the jar (3500)', pw.evaluate("document.getElementById('htw-stage').dataset.stage") == 'netIn' and pw.input_value('#htw-q') == '3500')
+    pw.fill('#htw-date', d2); pw.dispatch_event('#htw-date', 'change'); pw.wait_for_timeout(150); pw.fill('#htw-time', '11:00'); pw.click('.htw-place[data-v="H1"]'); pw.wait_for_timeout(100); pw.click('#htw-save'); pw.wait_for_timeout(400)
+    pw.click(f'.htw-lot[data-id="{E}"]'); pw.wait_for_timeout(200)
+    pw.fill('#htw-date', d1); pw.dispatch_event('#htw-date', 'change'); pw.wait_for_timeout(150); pw.fill('#htw-time', '15:00'); pw.fill('#htw-q', '3000'); pw.fill('#htw-dead', '300'); pw.fill('#htw-why', 'birds'); pw.click('#htw-save'); pw.wait_for_timeout(400)
+    pw.click(f'.htw-lot[data-id="{E}"]'); pw.wait_for_timeout(200)
+    opts = pw.evaluate("[...document.querySelectorAll('#htw-unit option')].map(o=>o.value).filter(Boolean)")
+    check('P10 the move goes to a REAL farm tank: the list has the farm tanks, never the hatchery\'s own', 'F2.S01T01' in opts and not any(o in opts for o in ['M1', 'J1', 'H1', 'R1']), opts)
+    pw.fill('#htw-date', d1); pw.dispatch_event('#htw-date', 'change'); pw.wait_for_timeout(150); pw.fill('#htw-time', '16:00'); pw.fill('#htw-q', '3000'); pw.click('#htw-save'); pw.wait_for_timeout(200)
+    m1 = pw.evaluate(f"!!daHtLotSt(daHtLots().find(l=>l.id==='{E}')).move")
+    pw.select_option('#htw-unit', 'F2.S01T02'); pw.fill('#htw-q', '3100'); pw.click('#htw-save'); pw.wait_for_timeout(200)
+    m2 = pw.evaluate(f"!!daHtLotSt(daHtLots().find(l=>l.id==='{E}')).move")
+    check('P11 refused: no destination tank; moving more than came out of the hapa', not m1 and not m2)
+    pw.fill('#htw-q', '3000'); pw.fill('#htw-size', '0.5'); pw.click('#htw-save'); pw.wait_for_timeout(400)
+    mv = pw.evaluate(f"(x=>x && {{unit:x.unitTo, farm:x.farmTo, q:x.q, size:x.size, u:x.sizeU, code:x.code}})(daHtLotSt(daHtLots().find(l=>l.id==='{E}')).move)")
+    check('P12 moved: F2.S01T02 (its farm kept), 3000, 0.5 g, AquaManager code empty for now; the lot leaves the open list', mv == {'unit':'F2.S01T02', 'farm':'F2', 'q':3000, 'size':0.5, 'u':'g', 'code':''}
+          and not pw.evaluate(f"!!document.querySelector('.htw-lot[data-id=\"{E}\"]')"), mv)
+    pw.evaluate(f"window._htw={{step:'lot', lot:'{F}', f:{{date:daAddDays(daToday(),1), time:'08:00', q:800}}}}; daHtWStage()"); pw.wait_for_timeout(200)
+    check('P13 a future time is refused', not pw.evaluate(f"!!daHtLotSt(daHtLots().find(l=>l.id==='{F}')).netIn"))
+    # ── office: lots table + lot page ──
+    pa.evaluate("daRealtimePull()"); pa.wait_for_timeout(1500)
+    pa.evaluate("show('hatch'); window._ht={tab:'lots'}; show('hatch',true)"); pa.wait_for_timeout(300)
+    open_ids = pa.evaluate("[...document.querySelectorAll('#ht-lots .ht-lot')].map(r=>r.dataset.id)")
+    pa.click('#ht-lotall'); pa.wait_for_timeout(300); all_ids = pa.evaluate("[...document.querySelectorAll('#ht-lots .ht-lot')].map(r=>r.dataset.id)")
+    check('P14 lots tab: open lots only (the fry lot); "all" shows the moved one too', open_ids == [F] and set(all_ids) == {E, F}, [open_ids, all_ids])
+    pa.click(f'.ht-lot[data-id="{E}"]'); pa.wait_for_timeout(300)
+    durs = pa.evaluate("Object.fromEntries([...document.querySelectorAll('#ht-chain .ht-stg')].map(r=>[r.dataset.stage, r.querySelector('.ht-dur')?.textContent||'']))")
+    check('P15 the lot page: the chain with durations (jar 3 d 1 h → "3 يوم 1 س", hapa "1 يوم 4 س") and the gap warning', durs.get('jarOut') == '3 يوم 1 س' and durs.get('netOut') == '1 يوم 4 س' and pa.evaluate("!!document.getElementById('ht-gaps')"), durs)
+    pa.fill('#ht-code-in', 'SilDDMMYYYYDar-01'); pa.click('#ht-code-save'); pa.wait_for_timeout(300)
+    mvr = pa.evaluate(f"daHtLotSt(daHtLots().find(l=>l.id==='{E}')).move")
+    check('P16 the AquaManager code written later: filling an empty code needs no reason, shown on the page', mvr['code'] == 'SilDDMMYYYYDar-01' and not mvr.get('fixReason') and 'SilDDMMYYYYDar-01' in pa.inner_text('#ht-chain'))
+    # corrections
+    jo = pa.evaluate(f"daHtLotSt(daHtLots().find(l=>l.id==='{E}')).jarOut.id")
+    pa.evaluate(f"daHtFixOpen('{jo}')"); pa.wait_for_timeout(200); pa.fill('#ht-x-q', '4500'); pa.fill('#ht-x-reason', 'recount'); pa.click('#ht-x-save'); pa.wait_for_timeout(300)
+    check('P17 a correction that breaks the chain is refused (4500 out + 1000 dead > 5000 in)', pa.evaluate(f"getTX().find(t=>t.id==='{jo}').q") == 3500)
+    pa.fill('#ht-x-q', '3600'); pa.select_option('#ht-x-qCnt', 'true'); pa.click('#ht-x-save'); pa.wait_for_timeout(300)
+    t = pa.evaluate(f"getTX().find(t=>t.id==='{jo}')")
+    check('P18 with a reason: 3600, marked "counted", reason + old value in the history', t['q'] == 3600 and t['qCnt'] is True and t['fixReason'] == 'recount' and any(h['f'] == 'q' and h['from'] == 3500 for h in t['history']) and 'معدود' in pa.inner_text('#ht-chain'), t.get('history'))
+    ji = pa.evaluate(f"daHtLotSt(daHtLots().find(l=>l.id==='{E}')).jarIn.id")
+    pa.evaluate(f"daHtFixOpen('{ji}', 1)"); pa.wait_for_timeout(200)
+    check('P19 voiding a stage that has later stages is refused', pa.evaluate("window._ht.form") != 'fix')
+    mid = pa.evaluate(f"daHtLotSt(daHtLots().find(l=>l.id==='{E}')).move.id")
+    pa.evaluate(f"daHtFixOpen('{mid}', 1)"); pa.wait_for_timeout(200); pa.fill('#ht-x-reason', 'wrong tank'); pa.click('#ht-x-save'); pa.wait_for_timeout(300)
+    check('P20 void the move: kept (struck, with its reason), the lot is open again at "moved"', pa.evaluate(f"(t=>t.void && !t.deleted)(getTX().find(t=>t.id==='{mid}'))") and pa.evaluate(f"daHtLotNext(daHtLots().find(l=>l.id==='{E}'))") == 'move' and 'wrong tank' in pa.inner_text('#ht-chain'))
+    pa.evaluate(f"window._daHtAllowDelete=false; deleteTX('{E}'); deleteTX('{ji}')"); pa.wait_for_timeout(200)
+    check('P21 lots and stages are never deleted', pa.evaluate(f"getTX().some(t=>t.id==='{E}' && !t.deleted) && getTX().some(t=>t.id==='{ji}' && !t.deleted)"))
+    # the collection's time moves its lots — refused when the jar-in would come before it
+    cid = pa.evaluate(f"daHtLots().find(l=>l.id==='{E}').collect")
+    pa.evaluate(f"window._ht.lot=null; window._ht.tab='lots'; daHtFixOpen('{cid}')"); pa.wait_for_timeout(200); pa.fill('#ht-x-time', '10:00'); pa.fill('#ht-x-reason', 'time written wrong'); pa.click('#ht-x-save'); pa.wait_for_timeout(300)
+    r_bad = pa.evaluate(f"getTX().find(t=>t.id==='{cid}').time")
+    pa.fill('#ht-x-time', '07:45'); pa.click('#ht-x-save'); pa.wait_for_timeout(300)
+    check('P22 correcting the collection\'s time moves its lots; refused when a jar-in would then be before it', r_bad == '08:00' and pa.evaluate(f"getTX().find(t=>t.id==='{cid}').time") == '07:45'
+          and pa.evaluate(f"daHtLots().filter(l=>l.collect==='{cid}').every(l=>l.time==='07:45' && l.fixReason==='time written wrong')"))
+    # fry lot: skips the jar
+    pw.evaluate("daRealtimePull()"); pw.wait_for_timeout(1500)
+    pw.evaluate(f"window._htw={{step:'lot', lot:'{F}', f:{{date:daAddDays(daToday(),-4), time:'09:00', q:800, place:'H2'}}}}; daHtWStage()"); pw.wait_for_timeout(300)
+    check('P23 the fry lot goes straight to the hapa', pw.evaluate(f"(x=>x && x.q===800 && x.place==='H2')(daHtLotSt(daHtLots().find(l=>l.id==='{F}')).netIn)") and pw.evaluate(f"daHtLotNext(daHtLots().find(l=>l.id==='{F}'))") == 'netOut')
+    pa.evaluate("toggleLang && toggleLang()"); pa.wait_for_timeout(300); pa.evaluate(f"window._ht={{tab:'lots', lot:'{E}'}}; show('hatch',true)"); pa.wait_for_timeout(300)
+    check('P24 lot page in English', 'The chain' in pa.inner_text('#content') and 'Jar out' in pa.inner_text('#content'))
+    pa.evaluate("toggleLang && toggleLang()"); pa.wait_for_timeout(300)
+    pa.evaluate("show('audit-report')"); pa.wait_for_timeout(500)
+    check('P25 no page errors', not pa._errs and not pw._errs, pa._errs + pw._errs)
+    for c in (c1, c2): c.close()
+    fails = [r for r in RESULTS if not r[1]]
+    for nm, ok, dt in RESULTS: print(('✅ ' if ok else '❌ ') + nm + ('' if ok else f'  → {str(dt)[:300]}'))
+    print(f'\n{len(RESULTS)-len(fails)}/{len(RESULTS)} passed')
