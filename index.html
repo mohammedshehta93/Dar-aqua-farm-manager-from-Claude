@@ -20194,13 +20194,15 @@ var DA_HT_W2 = {   // phase 2 (lot) texts
     s_col:'🥚 اتجمعت', s_jarIn:'🫙 دخل الجار', s_jarOut:'🫙 طلع من الجار', s_netIn:'🕸️ دخل الهابا', s_netOut:'🕸️ طلع من الهابا', s_nurseIn:'🏠 دخل التحضين', s_nurseOut:'🏠 طلع من التحضين', s_move:'🚚 اتنقل', s_choose:'🏠 التحضين أو 🚚 التربية', goNurse:'🏠 يدخل تانكات التحضين', goMove:'🚚 يدخل تانكات التربية على طول', whereNow:'هيروح فين؟',
     qIn:'العدد اللي دخل', qOut:'العدد اللي طلع', qMove:'العدد اللي اتنقل', dead:'النافق', why:'سبب النافق', place_jar:'الجار', place_hapa:'الهابا', place_nurse:'تانك التحضين',
     unit:'التانك اللي راح له', size:'متوسط الحجم', code:'كود الأكوامانجر (لو موجود)', moreThan:'⚠️ الكمية أكتر من اللي كان موجود:', beforePrev:'⚠️ الوقت قبل المرحلة اللي قبلها',
-    order:'⚠️ المرحلة دي مش دورها', needWhy:'⚠️ اكتب سبب النافق', needUnit:'⚠️ اختار التانك اللي راح له', now:'دلوقتي', lotDone:'✅ الدفعة اتنقلت', from:'كان فيه'},
+    order:'⚠️ المرحلة دي مش دورها', needWhy:'⚠️ اكتب سبب النافق', needUnit:'⚠️ اختار التانك اللي راح له', now:'دلوقتي', lotDone:'✅ الدفعة اتنقلت', from:'كان فيه',
+    mTitle:'♀ الأمهات اللي اتفحصت', mEggs:'🥚 حاملة بيض مخصب', mFry:'🐟 حاملة زريعة', mWhite:'⚪ حاملة بيض أبيض (مش مخصب)', mEmpty:'⭕ مش حاملة حاجة', needM:'⚠️ اكتب عدد الأمهات في الأربع خانات (حتى لو صفر)', moreM:'⚠️ مجموع الأمهات أكتر من الإناث اللي في التانك:'},
   en:{eggsQ:'🥚 About how many eggs?', fryQ:'🐟 About how many fry?', est:'estimate', cnt:'counted', method:'How was it estimated?', m_volume:'By volume', m_weight:'By weight', m_count:'By count',
     needQ:'⚠️ Write the quantity', needMethod:'⚠️ Choose how it was estimated', needTime:'⚠️ Write the day and time', lots:'🥚 Open lots', noLots:'No open lots',
     s_col:'🥚 Collected', s_jarIn:'🫙 Jar in', s_jarOut:'🫙 Jar out', s_netIn:'🕸️ Hapa in', s_netOut:'🕸️ Hapa out', s_nurseIn:'🏠 Nursing in', s_nurseOut:'🏠 Nursing out', s_move:'🚚 Moved', s_choose:'🏠 Nursing or 🚚 grow-out', goNurse:'🏠 Into the nursing tanks', goMove:'🚚 Straight to the grow-out tanks', whereNow:'Where does it go?',
     qIn:'Quantity in', qOut:'Quantity out', qMove:'Quantity moved', dead:'Dead', why:'Cause of death', place_jar:'Jar', place_hapa:'Hapa', place_nurse:'Nursing tank',
     unit:'Destination tank', size:'Average size', code:'AquaManager batch code (if any)', moreThan:'⚠️ More than there was:', beforePrev:'⚠️ The time is before the previous stage',
-    order:'⚠️ This stage is not next', needWhy:'⚠️ Write the cause of death', needUnit:'⚠️ Choose the destination tank', now:'Now', lotDone:'✅ Lot moved', from:'There were'}};
+    order:'⚠️ This stage is not next', needWhy:'⚠️ Write the cause of death', needUnit:'⚠️ Choose the destination tank', now:'Now', lotDone:'✅ Lot moved', from:'There were',
+    mTitle:'♀ Females checked', mEggs:'🥚 With fertilised eggs', mFry:'🐟 With fry', mWhite:'⚪ With white (unfertilised) eggs', mEmpty:'⭕ Carrying nothing', needM:'⚠️ Write the number of females in all four boxes (0 is fine)', moreM:'⚠️ More females than the tank has:'}};
 function daHtLang(){ var l = ''; try{ l = localStorage.getItem(DA_HT_LANG) || ''; }catch(e){} if(DA_HT_LANGS.indexOf(l) < 0) l = typeof daLangNow === 'function' ? daLangNow() : (isAr ? 'ar' : 'en'); return DA_HT_LANGS.indexOf(l) >= 0 ? l : (l === 'ar' ? 'ar' : 'en'); }
 function daHtW(){ var l = daHtLang(); return Object.assign({}, DA_HT_W.en, DA_HT_W2.en, DA_HT_W[l] || {}, DA_HT_W2[l] || {}); }
 // ── checks shared by both screens (return a message or '') ──
@@ -20208,7 +20210,13 @@ function daHtCheckCollect(tank, f){ var W = daHtW(), r = daHtCur(tank), date = f
   if(!date || !f.time) return W.needTime; if(date > daToday() || date + 'T' + f.time > daHtNow()) return W.future; if(r && date < r.date) return W.beforeStart;
   if(!DA_HT_KIND[f.kind]) return W.needKind;
   var need = f.kind === 'both' ? ['eggs', 'fry'] : [f.kind]; for(var i = 0; i < need.length; i++){ var v = f[need[i]]; if(String(v === undefined ? '' : v).trim() === '' || !(+v > 0)) return W.needQ; }
-  if(!DA_HT_METH[f.method]) return W.needMethod; return ''; }
+  if(!DA_HT_METH[f.method]) return W.needMethod;
+  var M = daHtMom().map(function(k){ return String(f[k] === undefined || f[k] === null ? '' : f[k]).trim(); });   // owner 2026-12-08: what every female carried
+  if(M.some(function(v){ return v === '' || !/^\d+$/.test(v); }) || !M.some(function(v){ return +v > 0; })) return W.needM;
+  var sum = M.reduce(function(a, v){ return a + +v; }, 0); if(r && sum > (+r.females || 0)) return W.moreM + ' ' + r.females;
+  return ''; }
+function daHtMomTxt(c){ if(c.mEggs === undefined) return ''; return '🥚' + c.mEggs + ' 🐟' + c.mFry + ' ⚪' + c.mWhite + ' ⭕' + c.mEmpty; }
+function daHtMom(){ return ['mEggs', 'mFry', 'mWhite', 'mEmpty']; }
 var DA_HT_METH = {volume:1, weight:1, count:1};
 function daHtNow(){ var d = new Date(); return daToday() + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 function daHtHM(){ return daHtNow().slice(11); }
@@ -20224,7 +20232,7 @@ function daHtSaveCollect(tank, f){   // f: {date, time, kind, note}; fills the p
   var r = daHtCur(tank); if(!r) return null; var cfg = daHtCfg(), C = daHtCollects(tank, r.round), next = C.filter(function(c){ return !c.actual; })[0];
   var no = next ? next.no : (C.reduce(function(m, c){ return Math.max(m, +c.no || 0); }, 0) + 1);
   var noPlan = !next || !next.plan || !next.apBy || (next.apAt && next.apAt > f.date) || (next.planAt && next.planAt > f.date);
-  var ch = {actual:f.date, time:f.time || '', kind:f.kind, note:f.note || '', date:f.date, noPlan:!!noPlan, doneBy:(getSession() || {}).name || '', doneAt:new Date().toISOString()};
+  var ch = {actual:f.date, time:f.time || '', kind:f.kind, note:f.note || '', date:f.date, mEggs:parseInt(f.mEggs) || 0, mFry:parseInt(f.mFry) || 0, mWhite:parseInt(f.mWhite) || 0, mEmpty:parseInt(f.mEmpty) || 0, noPlan:!!noPlan, doneBy:(getSession() || {}).name || '', doneAt:new Date().toISOString()};
   var id = next ? next.id : 'hc-' + daHtIdPart(tank) + '-' + r.round + '-' + daHtUid();
   if(next) updateTX(next.id, ch);
   else addTX(Object.assign({id:id, type:'hatch_collect', unit:'', farm:cfg.site, tank:tank, round:r.round, no:no, plan:'', status:'ok', _skipValidation:true}, ch));
@@ -20411,6 +20419,8 @@ function daHtTankHtml(tank){
       + daHtFld(ar ? 'بيض (عدد تقديري)' : 'Eggs (estimated no.)', daHtIn('ht-f-eggs', f.eggs, 'type="number" min="0" inputmode="numeric" ' + on('eggs'), '130px'))
       + daHtFld(ar ? 'زريعة (عدد تقديري)' : 'Fry (estimated no.)', daHtIn('ht-f-fry', f.fry, 'type="number" min="0" inputmode="numeric" ' + on('fry'), '130px'))
       + daHtFld(ar ? 'اتقدّرت إزاي' : 'Estimated by', '<select id="ht-f-method" onchange="window._ht.f.method=this.value" style="padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:15px"><option value="">—</option>' + ['volume', 'weight', 'count'].map(function(k){ return '<option value="' + k + '"' + (f.method === k ? ' selected' : '') + '>' + daHtW()['m_' + k] + '</option>'; }).join('') + '</select>')
+      + '</div><div style="font-weight:800;margin:10px 0 4px">' + daHtW().mTitle + (r ? ' <span style="font-weight:400;color:var(--muted)">(' + (ar ? 'في التانك ' : 'in the tank ') + r.females + ')</span>' : '') + '</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'
+      + daHtMom().map(function(k){ return daHtFld(daHtW()[k], daHtIn('ht-f-' + k, f[k], 'type="number" min="0" inputmode="numeric" ' + on(k), '110px')); }).join('')
       + daHtFld(ar ? 'ملاحظات' : 'Notes', daHtIn('ht-f-note', f.note, on('note'), '220px')) + '<button id="ht-f-save" class="savebtn" style="width:auto;padding:10px 22px" onclick="daHtCollectSave(&quot;' + daEsc(tank) + '&quot;)">💾 ' + (ar ? 'حفظ' : 'Save') + '</button>'
       + '<button onclick="window._ht.form=null;show(&quot;hatch&quot;,true)" style="padding:10px 16px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font:inherit">' + (ar ? 'إلغاء' : 'Cancel') + '</button></div></div>'; }
   if(s.form === 'round') h += daHtRoundForm(tank, r);
@@ -20420,6 +20430,7 @@ function daHtTankHtml(tank){
     h += '<div class="card" style="margin-bottom:14px"><div class="card-title">' + (ar ? '🥚 جمعات الدورة ' : '🥚 Collections of round ') + r.round + '</div>' + (C.length ? '<div style="overflow-x:auto"><table id="ht-cols" style="border-collapse:collapse;width:100%;font-size:14px"><tr style="background:#f1f5f9">'
       + [ar ? 'رقم' : 'No.', ar ? 'مخطط' : 'Planned', ar ? 'وافق' : 'Approved by', ar ? 'يوم الموافقة' : 'Approval date', ar ? 'فعلي' : 'Actual', ar ? 'اتجمع' : 'Collected', ar ? 'الدفعات' : 'Lots', ar ? 'الحالة' : 'Status', ar ? 'ملاحظات' : 'Notes', ''].map(function(t){ return '<th style="padding:6px">' + t + '</th>'; }).join('') + '</tr>'
       + C.map(function(c){ var st = c.void ? '' : daHtCStatus(c), notes = [];
+        if(c.mEggs !== undefined) notes.push('♀ ' + daHtMomTxt(c));
         if(c.noPlan) notes.push(ar ? 'بدون خطة مسبقة (اتسجل بعد الحدث)' : 'No prior plan (recorded after the event)'); if(c.note) notes.push(c.note); if(c.fixReason) notes.push((ar ? '✏️ تصحيح: ' : '✏️ Corrected: ') + c.fixReason); if(c.void) notes.push((ar ? '🚫 ملغية: ' : '🚫 Voided: ') + (c.voidReason || ''));
         return '<tr class="ht-col" data-id="' + daEsc(c.id) + '" style="border-bottom:1px solid #f1f5f9;' + (c.void ? 'text-decoration:line-through;color:var(--muted)' : '') + '"><td style="padding:6px;text-align:center;font-weight:800">' + (c.no || '') + '</td><td style="text-align:center">' + daHtD(c.plan) + '</td><td style="text-align:center">' + daEsc(c.apBy || '') + '</td><td style="text-align:center">' + (c.apAt ? daHtD(c.apAt) : '') + '</td>'
           + '<td style="text-align:center;white-space:nowrap">' + (c.actual ? daHtD(c.actual) + (c.time ? ' ' + daEsc(c.time) : '') : '') + '</td><td style="text-align:center">' + (c.kind ? daHtKind(c.kind) : '') + '</td><td style="text-align:center;white-space:nowrap">' + daHtLots(true).filter(function(l){ return l.collect === c.id; }).map(function(l){ return '<a class="ht-lotlink" href="#" onclick="window._ht.lot=&quot;' + daEsc(l.id) + '&quot;;show(&quot;hatch&quot;,true);return false" style="font-weight:800;' + (l.void ? 'text-decoration:line-through' : '') + '">' + daEsc(l.code) + '</a>'; }).join('<br>') + '</td><td style="text-align:center">' + (st ? daHtStChip(st) : '') + '</td><td style="font-size:12px;color:var(--muted)">' + daEsc(notes.join(' · ')) + '</td>'
@@ -20503,9 +20514,9 @@ function daHtRoundForm(tank, r){
     + daHtFld(ar ? 'ملاحظة الفحص' : 'Check note', daHtIn('ht-f-checkNote', f.checkNote, on('checkNote'), '200px')) + '</div>'
     + '<div style="display:flex;gap:8px;margin-top:12px"><button id="ht-f-save" class="savebtn" style="width:auto;padding:10px 22px" onclick="daHtRoundSave(&quot;' + daEsc(tank) + '&quot;)">💾 ' + (ar ? 'حفظ' : 'Save') + '</button><button onclick="window._ht.form=null;show(&quot;hatch&quot;,true)" style="padding:10px 16px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font:inherit">' + (ar ? 'إلغاء' : 'Cancel') + '</button></div></div>';
 }
-var DA_HT_FIXF = {hatch_collect:['plan', 'actual', 'time', 'kind', 'note'], hatch_round:['date', 'females', 'males', 'fSize', 'mSize', 'source', 'restStart', 'check', 'checkNote', 'doneBy', 'outDate', 'outF', 'outM', 'outTo', 'outNote'],
+var DA_HT_FIXF = {hatch_collect:['plan', 'actual', 'time', 'kind', 'mEggs', 'mFry', 'mWhite', 'mEmpty', 'note'], hatch_round:['date', 'females', 'males', 'fSize', 'mSize', 'source', 'restStart', 'check', 'checkNote', 'doneBy', 'outDate', 'outF', 'outM', 'outTo', 'outNote'],
   hatch_lot:['qty', 'qtyCnt', 'method', 'note'], hatch_stage:['at', 'q', 'qCnt', 'dead', 'why', 'place', 'unitTo', 'size', 'sizeU', 'code', 'note']};
-var DA_HT_FIXNUM = {females:'i', males:'i', outF:'i', outM:'i', qty:'n', q:'n', dead:'n', size:'n'}, DA_HT_FIXBOOL = {qtyCnt:1, qCnt:1};
+var DA_HT_FIXNUM = {mEggs:'i', mFry:'i', mWhite:'i', mEmpty:'i', females:'i', males:'i', outF:'i', outM:'i', qty:'n', q:'n', dead:'n', size:'n'}, DA_HT_FIXBOOL = {qtyCnt:1, qCnt:1};
 function daHtFixFields(t){ var F = DA_HT_FIXF[t.type] || []; if(t.type !== 'hatch_stage') return F;
   return F.filter(function(k){ if(['dead', 'why'].indexOf(k) >= 0) return !DA_HT_STG[t.stage].isIn; if(k === 'place') return !!DA_HT_STG[t.stage].place; if(['unitTo', 'size', 'sizeU', 'code'].indexOf(k) >= 0) return t.stage === 'move'; return true; }); }
 function daHtFixOpen(id, isVoid){ var s = daHtState(), t = getTX().filter(function(x){ return x.id === id; })[0]; if(!t) return;
@@ -20585,7 +20596,7 @@ function daHtCsSave(){   // plans, approvals, collections — all checked first;
   for(var i = 0; i < T.length; i++){ var t = T[i], o = daHtTank(t), r = o.round, nx = o.next || {}, f = daHtCsRow(t), job = {tank:t};
     if(canP && f.plan !== undefined && f.plan !== (nx.plan || '') && o.status !== 'change'){ if(!f.plan){ bad(t, ar ? '⚠️ اختار الميعاد' : '⚠️ Choose the date'); return; } if(f.plan < r.date){ bad(t, W.beforeStart); return; } job.plan = f.plan; }
     if(canA && c.ap[t] && nx.plan && !nx.apBy) job.ap = true;
-    if(canI && f.kind){ var msg = daHtCheckCollect(t, f); if(msg){ bad(t, msg); return; } job.col = f; if(o.status === 'change') over.push(t); }
+    if(canI && (f.kind || daHtMom().some(function(k){ return f[k] !== ''; }))){ var msg = daHtCheckCollect(t, f); if(msg){ bad(t, msg); return; } job.col = f; if(o.status === 'change') over.push(t); }
     if(job.plan || job.ap || job.col) jobs.push(job); }
   if(!jobs.length){ toast(ar ? '⚠️ مفيش حاجة اتكتبت' : '⚠️ Nothing was entered'); return; }
   if(over.length && !confirm(W.over + '\n' + over.join(', '))) return;
@@ -20613,14 +20624,14 @@ function daHtCsHtml(){
   h += '<div style="overflow-x:auto"><table id="ht-cs-t" style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#f1f5f9">' + th(ar ? 'التانك' : 'Tank') + th(ar ? 'الدورة' : 'Round');
   for(var i = 1; i <= nCol; i++) h += th((ar ? 'جمعة ' : 'Collection ') + i, 'background:#dcfce7');
   h += th(ar ? 'الحالة' : 'Status') + (canP ? th(ar ? 'خطة الجمعة الجاية' : 'Next plan') : '') + (canA ? th(ar ? 'وافق' : 'Approve') : '')
-    + (canI ? th(ar ? 'اتجمعت يوم' : 'Collected on', 'background:#fef9c3') + th(ar ? 'الساعة' : 'Time', 'background:#fef9c3') + th('🥚 ' + (ar ? 'بيض' : 'Eggs'), 'background:#fef9c3') + th('🐟 ' + (ar ? 'زريعة' : 'Fry'), 'background:#fef9c3') + th(ar ? 'الطريقة' : 'Method', 'background:#fef9c3') + th(ar ? 'ملاحظة' : 'Note', 'background:#fef9c3') : '') + '</tr>';
+    + (canI ? th(ar ? 'اتجمعت يوم' : 'Collected on', 'background:#fef9c3') + th(ar ? 'الساعة' : 'Time', 'background:#fef9c3') + th('🥚 ' + (ar ? 'بيض' : 'Eggs'), 'background:#fef9c3') + th('🐟 ' + (ar ? 'زريعة' : 'Fry'), 'background:#fef9c3') + th(ar ? 'الطريقة' : 'Method', 'background:#fef9c3') + daHtMom().map(function(k){ return th('♀ ' + W[k], 'background:#fce7f3;white-space:normal;min-width:70px'); }).join('') + th(ar ? 'ملاحظة' : 'Note', 'background:#fef9c3') : '') + '</tr>';
   if(canI) h += '<tr id="ht-cs-all" style="background:#ecfdf5"><td colspan="' + (2 + nCol + 1 + (canP ? 1 : 0) + (canA ? 1 : 0)) + '" style="padding:4px 6px;font-weight:900;text-align:end">' + (ar ? 'لكل التانكات ←' : 'All tanks →') + '</td>'
     + '<td><input class="ht-cs-date" type="date" max="' + daToday() + '" value="' + daEsc(c.all.date || '') + '" onchange="window._ht.cs.all.date=this.value;show(&quot;hatch&quot;,true)" style="' + inp + ';width:140px"/></td>'
-    + '<td><input class="ht-cs-time" type="time" value="' + daEsc(c.all.time || '') + '" onchange="window._ht.cs.all.time=this.value;show(&quot;hatch&quot;,true)" style="' + inp + ';width:100px"/></td><td></td><td></td><td>' + meth(c.all.method, 'window._ht.cs.all.method=this.value;show(&quot;hatch&quot;,true)', 'ht-cs-method') + '</td><td></td></tr>';
+    + '<td><input class="ht-cs-time" type="time" value="' + daEsc(c.all.time || '') + '" onchange="window._ht.cs.all.time=this.value;show(&quot;hatch&quot;,true)" style="' + inp + ';width:100px"/></td><td></td><td></td><td>' + meth(c.all.method, 'window._ht.cs.all.method=this.value;show(&quot;hatch&quot;,true)', 'ht-cs-method') + '</td><td colspan="4"></td><td></td></tr>';
   T.forEach(function(o){ var r = o.round, C = daHtCollects(o.tank, r.round), done = C.filter(function(x){ return x.actual; }), nx = o.next || {}, row = c.rows[o.tank] || {};
     h += '<tr class="ht-cs-row" data-tank="' + daEsc(o.tank) + '" style="border-bottom:1px solid #f1f5f9"><td style="padding:5px 6px;font-weight:900;white-space:nowrap">' + daEsc(o.tank) + '</td><td style="text-align:center;white-space:nowrap;font-size:12px">' + r.round + ' · ' + daHtD(r.date) + '<div style="color:var(--muted)">♀' + r.females + ' ♂' + r.males + '</div></td>';
     for(var i = 0; i < nCol; i++){ var x = done[i], q = x ? daHtCsLotQ(x) : null;
-      h += '<td class="ht-cs-c" data-n="' + (i + 1) + '" style="text-align:center;white-space:nowrap;font-size:12px;background:' + (x ? '#f0fdf4' : '') + '">' + (x ? '<b>' + daHtD(x.actual) + '</b>' + (x.time ? ' ' + x.time : '') + (x.noPlan ? ' ⚠️' : '') + '<div>' + (q.eggs ? '🥚 ' + q.eggs.toLocaleString('en-US') : '') + (q.eggs && q.fry ? ' · ' : '') + (q.fry ? '🐟 ' + q.fry.toLocaleString('en-US') : '') + '</div>'
+      h += '<td class="ht-cs-c" data-n="' + (i + 1) + '" style="text-align:center;white-space:nowrap;font-size:12px;background:' + (x ? '#f0fdf4' : '') + '">' + (x ? '<b>' + daHtD(x.actual) + '</b>' + (x.time ? ' ' + x.time : '') + (x.noPlan ? ' ⚠️' : '') + '<div>' + (q.eggs ? '🥚 ' + q.eggs.toLocaleString('en-US') : '') + (q.eggs && q.fry ? ' · ' : '') + (q.fry ? '🐟 ' + q.fry.toLocaleString('en-US') : '') + '</div>' + (x.mEggs !== undefined ? '<div class="ht-cs-mom" style="color:#9d174d">♀ ' + daHtMomTxt(x) + '</div>' : '')
         : i === done.length && nx.plan ? '<span style="color:var(--muted)">' + (ar ? 'خطة ' : 'plan ') + daHtD(nx.plan) + (nx.apBy ? ' ✔️' : '') + '</span>' : '') + '</td>'; }
     h += '<td style="text-align:center">' + daHtStChip(o.status) + (o.days !== null && o.status !== 'change' ? '<div style="font-size:11px;font-weight:800;color:' + (o.days < 0 ? '#b91c1c' : 'var(--muted)') + '">' + o.days + (ar ? ' يوم' : ' d') + '</div>' : '') + '</td>';
     if(canP) h += '<td>' + (o.status === 'change' ? '' : '<input class="ht-cs-plan" type="date" value="' + daEsc(row.plan !== undefined ? row.plan : nx.plan || '') + '" placeholder="' + daEsc(o.suggest || '') + '" onchange="' + set(o.tank, 'plan') + '" style="' + inp + ';width:140px"/>' + (!nx.plan ? '<div style="font-size:11px;color:var(--muted)">' + (ar ? 'مقترح ' : 'suggested ') + daHtD(o.suggest) + '</div>' : '')) + '</td>';
@@ -20631,6 +20642,7 @@ function daHtCsHtml(){
         + '<td style="background:#fefce8"><input class="ht-cs-eggs" type="number" min="0" inputmode="numeric" value="' + daEsc(row.eggs || '') + '" oninput="' + set(o.tank, 'eggs') + '" style="' + inp + ';width:90px"/></td>'
         + '<td style="background:#fefce8"><input class="ht-cs-fry" type="number" min="0" inputmode="numeric" value="' + daEsc(row.fry || '') + '" oninput="' + set(o.tank, 'fry') + '" style="' + inp + ';width:90px"/></td>'
         + '<td style="background:#fefce8">' + meth(row.method, set(o.tank, 'method'), 'ht-cs-method', c.all.method ? W['m_' + c.all.method] : '') + '</td>'
+        + daHtMom().map(function(k){ return '<td style="background:#fdf2f8"><input class="ht-cs-' + k + '" type="number" min="0" inputmode="numeric" value="' + daEsc(row[k] || '') + '" oninput="' + set(o.tank, k) + '" style="' + inp + ';width:64px"/></td>'; }).join('')
         + '<td style="background:#fefce8"><input class="ht-cs-note" value="' + daEsc(row.note || '') + '" oninput="' + set(o.tank, 'note') + '" style="' + inp + ';width:120px"/></td>'; }
     h += '</tr>'; });
   return h + '</table></div><div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap"><button id="ht-cs-save" class="savebtn" style="width:auto;padding:12px 26px" onclick="daHtCsSave()">💾 ' + (ar ? 'حفظ الشيت' : 'Save the sheet') + '</button>'
@@ -20639,6 +20651,7 @@ function daHtCsHtml(){
 function daHtCsLotQ(c){ var q = {eggs:0, fry:0}; daHtLots().forEach(function(l){ if(l.collect === c.id) q[l.kind] += +l.qty || 0; }); return q; }
 function daHtCsRow(tank){ var c = daHtCsState(), r = c.rows[tank] || {}, f = {}; ['date', 'time', 'method'].forEach(function(k){ f[k] = r[k] === undefined || r[k] === '' ? c.all[k] || '' : r[k]; });
   f.eggs = r.eggs === undefined ? '' : String(r.eggs).trim(); f.fry = r.fry === undefined ? '' : String(r.fry).trim(); f.note = r.note || ''; f.plan = r.plan;
+  daHtMom().forEach(function(k){ f[k] = r[k] === undefined ? '' : String(r[k]).trim(); });
   f.kind = f.eggs !== '' && f.fry !== '' ? 'both' : f.eggs !== '' ? 'eggs' : f.fry !== '' ? 'fry' : ''; return f; }
 function daHtCsState(){ var s = daHtState(); if(!s.cs) s.cs = {all:{date:daToday(), time:'', method:''}, rows:{}, ap:{}}; return s.cs; }
 function daHtBulkHtml(){
@@ -20777,6 +20790,8 @@ function renderHatchW(){
     if(f.kind === 'eggs' || f.kind === 'both') h += num('htw-eggs', 'eggs', W.eggsQ, '', W.est);
     if(f.kind === 'fry' || f.kind === 'both') h += num('htw-fry', 'fry', W.fryQ, '', W.est);
     if(f.kind) h += '<div style="font-weight:800;margin-bottom:6px">' + W.method + '</div>' + choice('htw-method', 'method', [['volume', W.m_volume], ['weight', W.m_weight], ['count', W.m_count]]);
+    h += '<div style="font-weight:900;font-size:17px;margin:6px 0">' + W.mTitle + (r ? ' <span style="font-weight:400;font-size:14px;color:var(--muted)">(' + r.females + ')</span>' : '') + '</div>'
+      + '<div style="display:flex;gap:10px;align-items:flex-end">' + num('htw-mEggs', 'mEggs', W.mEggs, '0') + num('htw-mFry', 'mFry', W.mFry, '0') + '</div><div style="display:flex;gap:10px;align-items:flex-end">' + num('htw-mWhite', 'mWhite', W.mWhite, '0') + num('htw-mEmpty', 'mEmpty', W.mEmpty, '0') + '</div>';
     h += txt('htw-note', 'note', W.note) + (warn ? '<div id="htw-noplan" style="background:#fef3c7;border-radius:12px;padding:10px;font-weight:800;margin-bottom:12px">' + W.noplan + '</div>' : '') + saveBtn('daHtWCollect');
     return h + '</div>';
   }
