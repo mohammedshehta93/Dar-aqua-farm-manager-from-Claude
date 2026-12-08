@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-08 HATCHERY: NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-08 HATCHERY: STOCK SEVERAL TANKS ON ONE PAGE, NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -220,6 +220,12 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   daHtTimelineHtml restyled like the Excel Plan sheet (month row, day row, today red, blue to the first collection,
   green after it up to the day before H / today, ✓ green, H orange, tank → its card) + daHtLotMapHtml (#ht-lmap: one row per
   open lot or moved in the last 30 days; jar purple, hapa blue, nursing yellow, waiting grey, ✓ collected, 🚚 moved).
+  STOCK SEVERAL TANKS AT ONCE (owner 2026-12-08: "not one tank at a time"): Plan page button #ht-bulk-open (input or
+  manage, when empty mating tanks exist) → s.form 'bulk' → daHtBulkHtml (#ht-bulk-t): one row per EMPTY mating tank
+  (.ht-b-row, ☑ .ht-b-on, #ht-b-allon) + an "all tanks" row #ht-b-all; a row's empty cell takes the all-tanks value
+  (daHtBulkRow; date boxes show it since they have no placeholder). daHtBulkSave checks every ticked row with
+  daHtCheckRound FIRST — one wrong row → nothing saved, the row turns red — then daHtSaveRound per tank (same records as
+  the tank card). Broodstock CHANGES stay on the tank card (closing a round needs its own out numbers).
   Not yet: mortality DURING the 1–2 months of nursing is entered only at nursing-out (ask the owner if a daily / weekly
   count is wanted there). NOTE for vars: update_functions.js only replaces functions — DA_HT_TKIND / DA_HT_STG / DA_HT_W2
   were copied into index.html by exact edits (check `module statement in index.html` before a push).

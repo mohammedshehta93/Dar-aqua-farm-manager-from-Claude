@@ -245,6 +245,7 @@ function renderHatch(){
   if(s.tab === 'lots') return h + daHtLotsHtml();
   if(s.tab === 'map') return h + daHtTimelineHtml() + daHtLotMapHtml();
   if(s.tank) return h + daHtTankHtml(s.tank);
+  if(s.form === 'bulk' && (daHtCanInput() || daHtCanManage())) return h + daHtBulkHtml();
   return h + daHtPlanHtml() + daHtTimelineHtml();
 }
 function daHtPlanHtml(){
@@ -252,7 +253,9 @@ function daHtPlanHtml(){
   T.forEach(function(o){ cnt[o.status] = (cnt[o.status] || 0) + 1; });
   var chips = ['overdue', 'soon', 'noapproval', 'change', 'noplan', 'planned', 'empty'].filter(function(k){ return cnt[k]; }).map(function(k){ return '<span style="margin-inline-end:6px">' + daHtStChip(k) + ' <b>' + cnt[k] + '</b></span>'; }).join('');
   var th = function(t){ return '<th style="padding:7px 6px;white-space:nowrap">' + t + '</th>'; };
-  var h = '<div class="card" style="margin-bottom:14px"><div class="card-title">' + (ar ? '📋 خطة الجمع — كل التانكات' : '📋 Collection plan — all tanks') + '</div>'
+  var nEmpty = T.filter(function(o){ return !o.round; }).length;
+  var h = '<div class="card" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><div class="card-title" style="margin:0">' + (ar ? '📋 خطة الجمع — كل التانكات' : '📋 Collection plan — all tanks') + '</div>'
+    + (nEmpty && (daHtCanInput() || daHtCanManage()) ? '<button id="ht-bulk-open" onclick="window._ht.form=&quot;bulk&quot;;window._ht.bulk=null;show(&quot;hatch&quot;,true)" style="padding:9px 16px;border-radius:10px;border:2px solid var(--teal);background:#fff;color:var(--teal);font:inherit;font-weight:800;cursor:pointer">🐟 ' + (ar ? 'خزّن كذا تانك مرة واحدة (' + nEmpty + ' فاضي)' : 'Stock several tanks at once (' + nEmpty + ' empty)') + '</button>' : '') + '</div>'
     + '<div id="ht-sum" style="margin-bottom:10px;line-height:2">' + (chips || '') + '</div><div style="overflow-x:auto"><table id="ht-plan" style="border-collapse:collapse;width:100%;font-size:14px"><tr style="background:#f1f5f9">'
     + [ar ? 'التانك' : 'Tank', ar ? 'الدورة' : 'Round', ar ? 'إناث' : 'Females', ar ? 'ذكور' : 'Males', ar ? 'بداية الدورة' : 'Round start', ar ? 'أول جمعة (فعلي)' : 'First collection', ar ? 'اتجمع' : 'Done', ar ? 'الجمعة الجاية' : 'Next planned', ar ? 'فاضل' : 'Days', ar ? 'وافق' : 'Approved by', ar ? 'الحالة' : 'Status', ar ? 'ملاحظات' : 'Notes'].map(th).join('') + '</tr>';
   T.forEach(function(o){ var r = o.round || {}, nx = o.next || {}, notes = [];
@@ -496,6 +499,38 @@ function daHtCollectSave(tank){
   if(daHtTank(tank).status === 'change' && !confirm(daHtW().over)) return;
   daHtSaveCollect(tank, f); _dataVer++; s.form = null; s.f = {}; toast(ar ? '✅ اتسجلت الجمعة' : '✅ Collection saved'); show('hatch', true);
 }
+// ── stock several empty tanks on one page (owner 2026-12-08: "not one tank at a time") ──
+function daHtBulkState(){ var s = daHtState(); if(!s.bulk) s.bulk = {all:{date:daToday(), check:'ok'}, rows:{}, on:{}}; return s.bulk; }
+function daHtBulkRow(tank){ var b = daHtBulkState(), r = b.rows[tank] || {}, f = {}; ['date', 'females', 'males', 'fSize', 'mSize', 'source', 'restStart', 'check', 'doneBy', 'note'].forEach(function(k){ var v = r[k]; f[k] = v === undefined || String(v).trim() === '' ? (b.all[k] === undefined ? '' : b.all[k]) : v; }); return f; }   // an empty cell = the "all tanks" row
+function daHtBulkHtml(){
+  var ar = isAr, b = daHtBulkState(), E = daHtMate().filter(function(t){ return !daHtCur(t.name); }).map(function(t){ return t.name; }), inp = 'padding:6px 7px;border:1.5px solid var(--line);border-radius:7px;font:inherit;font-size:14px';
+  var src = daHtRest().map(function(t){ return t.name; }).concat([ar ? 'تخزين أولي' : 'Initial stocking', ar ? 'تاني' : 'Other']);
+  var cell = function(tank, k, type, w){ var all = tank === null, v = all ? b.all[k] : (b.rows[tank] || {})[k], ph = all ? '' : b.all[k];
+    var js = all ? 'window._ht.bulk.all.' + k + '=this.value' : '(window._ht.bulk.rows[&quot;' + daEsc(tank) + '&quot;]=window._ht.bulk.rows[&quot;' + daEsc(tank) + '&quot;]||{}).' + k + '=this.value';
+    if(k === 'source') return '<select class="ht-b-' + k + '" onchange="' + js + '" style="' + inp + '"><option value="">' + (all ? '—' : ph ? '(' + daEsc(ph) + ')' : '—') + '</option>' + src.map(function(x){ return '<option' + (v === x ? ' selected' : '') + '>' + daEsc(x) + '</option>'; }).join('') + '</select>';
+    if(k === 'check') return '<select class="ht-b-' + k + '" onchange="' + js + '" style="' + inp + '">' + (all ? '' : '<option value="">(' + (b.all.check === 'bad' ? '⚠️' : '✅') + ')</option>') + '<option value="ok"' + (v === 'ok' ? ' selected' : '') + '>✅ ' + (ar ? 'سليمة' : 'Good') + '</option><option value="bad"' + (v === 'bad' ? ' selected' : '') + '>⚠️ ' + (ar ? 'ملاحظة' : 'Issue') + '</option></select>';
+    if(type === 'date'){ if(all) js += ';show(&quot;hatch&quot;,true)'; if(!all && (v === undefined || v === '')) v = ph; }   // a date box can't show a placeholder: it shows the "all tanks" date
+    return '<input class="ht-b-' + k + '" ' + (type ? 'type="' + type + '"' + (type === 'date' ? ' max="' + daToday() + '"' : ' min="0" inputmode="numeric"') : '') + ' value="' + daEsc(v === undefined ? '' : String(v)) + '" placeholder="' + daEsc(ph === undefined ? '' : String(ph)) + '" ' + (type === 'date' ? 'onchange' : 'oninput') + '="' + js + '" style="' + inp + ';width:' + w + '"/>'; };
+  var cols = function(tank){ return '<td>' + cell(tank, 'date', 'date', '140px') + '</td><td>' + cell(tank, 'females', 'number', '70px') + '</td><td>' + cell(tank, 'males', 'number', '70px') + '</td><td>' + cell(tank, 'fSize', '', '80px') + '</td><td>' + cell(tank, 'mSize', '', '80px') + '</td><td>' + cell(tank, 'source') + '</td><td>' + cell(tank, 'restStart', 'date', '140px') + '</td><td>' + cell(tank, 'check') + '</td><td>' + cell(tank, 'note', '', '140px') + '</td>'; };
+  var th = function(t){ return '<th style="padding:6px 4px;white-space:nowrap;font-size:13px">' + t + '</th>'; }, allOn = E.length && E.every(function(t){ return b.on[t]; });
+  var h = '<div class="card" id="ht-bulk" style="margin-bottom:14px;border:2px solid var(--teal)"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div class="card-title" style="margin:0">🐟 ' + (ar ? 'تخزين كذا تانك مرة واحدة' : 'Stock several tanks at once') + '</div>'
+    + '<button id="ht-bulk-back" onclick="window._ht.form=null;window._ht.bulk=null;show(&quot;hatch&quot;,true)" style="padding:8px 14px;border-radius:10px;border:2px solid var(--line);background:#fff;font:inherit;font-weight:800;cursor:pointer">' + (ar ? '→ رجوع للخطة' : '← Back to the plan') + '</button></div>'
+    + '<div style="font-size:13px;color:var(--muted);margin:8px 0">' + (ar ? 'اكتب في سطر "لكل التانكات" اللي متكرر (اليوم، العدد، الأحجام، المصدر…)، وفي سطر أي تانك اكتب بس اللي مختلف — الخانة الفاضية بتاخد من سطر "لكل التانكات". علّم ☑ على التانكات اللي اتخزنت ودوس حفظ. هنا التانكات الفاضية بس؛ تغيير الأمهات من كارت التانك.' : 'Type what repeats in the "all tanks" row; in a tank\'s row type only what differs — an empty cell takes the "all tanks" value. Tick ☑ the tanks stocked and save. Only empty tanks here; broodstock changes stay on the tank card.') + '</div>';
+  if(!E.length) return h + '<div style="color:var(--muted);text-align:center;padding:16px">' + (ar ? 'مفيش تانكات فاضية' : 'No empty tanks') + '</div></div>';
+  h += '<div style="overflow-x:auto"><table id="ht-bulk-t" style="border-collapse:collapse;width:100%"><tr style="background:#f1f5f9">' + th('<input type="checkbox" id="ht-b-allon" ' + (allOn ? 'checked' : '') + ' onchange="var v=this.checked;daHtMate().forEach(function(t){ if(!daHtCur(t.name)) window._ht.bulk.on[t.name]=v; });show(&quot;hatch&quot;,true)"/>')
+    + [ar ? 'التانك' : 'Tank', ar ? 'يوم الدخول' : 'Date in', ar ? 'إناث' : 'Females', ar ? 'ذكور' : 'Males', ar ? 'حجم الإناث g' : 'Female size g', ar ? 'حجم الذكور g' : 'Male size g', ar ? 'المصدر' : 'Source', ar ? 'بدأت راحتها' : 'Rest started', ar ? 'الفحص' : 'Check', ar ? 'ملاحظة' : 'Note'].map(th).join('') + '</tr>'
+    + '<tr id="ht-b-all" style="background:#ecfeff"><td></td><td style="padding:4px;font-weight:900;white-space:nowrap">' + (ar ? 'لكل التانكات' : 'All tanks') + '</td>' + cols(null) + '</tr>'
+    + E.map(function(t){ return '<tr class="ht-b-row" data-tank="' + daEsc(t) + '" style="border-bottom:1px solid #f1f5f9"><td style="text-align:center"><input type="checkbox" class="ht-b-on" ' + (b.on[t] ? 'checked' : '') + ' onchange="window._ht.bulk.on[this.closest(&quot;tr&quot;).dataset.tank]=this.checked"/></td><td style="padding:4px;font-weight:900;white-space:nowrap">' + daEsc(t) + '</td>' + cols(t) + '</tr>'; }).join('')
+    + '</table></div><div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap">' + daHtFld(ar ? 'نفّذ' : 'Done by', '<input id="ht-b-by" value="' + daEsc(b.all.doneBy || '') + '" oninput="window._ht.bulk.all.doneBy=this.value" style="' + inp + ';width:160px"/>')
+    + '<button id="ht-bulk-save" class="savebtn" style="width:auto;padding:12px 26px;margin-top:18px" onclick="daHtBulkSave()">💾 ' + (ar ? 'حفظ التانكات المعلّمة' : 'Save the ticked tanks') + '</button></div></div>';
+  return h; }
+function daHtBulkSave(){   // everything is checked first: one wrong row → nothing saved, that row marked
+  var ar = isAr, b = daHtBulkState(), T = daHtMate().filter(function(t){ return b.on[t.name] && !daHtCur(t.name); }).map(function(t){ return t.name; });
+  document.querySelectorAll('.ht-b-row').forEach(function(tr){ tr.style.background = ''; });
+  if(!T.length){ toast(ar ? '⚠️ علّم ☑ على التانكات اللي اتخزنت' : '⚠️ Tick the tanks that were stocked'); return; }
+  for(var i = 0; i < T.length; i++){ var msg = daHtCheckRound(T[i], daHtBulkRow(T[i])); if(msg){ var tr = document.querySelector('.ht-b-row[data-tank="' + T[i] + '"]'); if(tr){ tr.style.background = '#fee2e2'; tr.scrollIntoView({block:'center'}); } toast(T[i] + ': ' + msg + (ar ? ' — متحفظش حاجة' : ' — nothing saved')); return; } }
+  T.forEach(function(t){ daHtSaveRound(t, daHtBulkRow(t)); }); _dataVer++;
+  var s = daHtState(); s.form = null; s.bulk = null; toast((ar ? '✅ اتخزّن ' : '✅ Stocked ') + T.length + (ar ? ' تانك' : ' tanks')); show('hatch', true); }
 function daHtRoundSave(tank){
   var s = daHtState(), f = s.f, msg = daHtCheckRound(tank, f); if(msg){ toast(msg); return; }
   daHtSaveRound(tank, f); _dataVer++; s.form = null; s.f = {}; toast(isAr ? '✅ اتسجلت الدورة' : '✅ Round saved'); show('hatch', true);
