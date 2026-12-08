@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-08 HATCHERY: NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -208,6 +208,21 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   lots (refused if a jar-in would then be before it); voiding a collection voids its lots. daHtFixOpen opens the page that
   shows the form (tank card for rounds / collections, lot page for lots / stages). Worker screen: open lots under the
   tanks with their next step, one stage per screen; "in" starts with the previous quantity, "out" is typed. Dashboard
+  2026-12-08 (owner: "you forgot the nursing; the hapa is OUTSIDE the hatchery; editing / deleting a tank sends me to the
+  top; I need a date map like the sheet"): real flow = jar → hapa (outside, until ~1–2 g) → the hatchery's NURSING tanks
+  (kind 'nurse', ~24 tanks, 1–2 months) → grow-out; or hapa → grow-out straight when nursing is full / per plan. Stages
+  nurseIn {place: a 'nurse' tank} / nurseOut added between netOut and move; after the hapa the next step is a CHOICE
+  (daHtLotCan: nurseIn or move; worker screen 'choose' with .htw-go nurseIn | move, f.stg); daHtLotSteps(l, St) drops
+  the nursing steps once a lot is moved without a nursing-in; daHtLotPrev walks back to the last RECORDED step (a skipped
+  nursing → the hapa). Voiding the move reopens the lot at the choice. Setup: hapas in their own card "🌊 outside the
+  hatchery" (#ht-hapas; kind label "هابا (برا المفرخ)"). daHtKeepScroll: renderHatch re-renders of the SAME page
+  (tab|tank|lot) restore the scroll after show()'s scroll-to-top; another page still opens at the top. 🗓️ Map tab:
+  daHtTimelineHtml restyled like the Excel Plan sheet (month row, day row, today red, blue to the first collection,
+  green after it up to the day before H / today, ✓ green, H orange, tank → its card) + daHtLotMapHtml (#ht-lmap: one row per
+  open lot or moved in the last 30 days; jar purple, hapa blue, nursing yellow, waiting grey, ✓ collected, 🚚 moved).
+  Not yet: mortality DURING the 1–2 months of nursing is entered only at nursing-out (ask the owner if a daily / weekly
+  count is wanted there). NOTE for vars: update_functions.js only replaces functions — DA_HT_TKIND / DA_HT_STG / DA_HT_W2
+  were copied into index.html by exact edits (check `module statement in index.html` before a push).
   "today" lists stages. Phase 3 next (move → fish entry on the destination tank, A4 trace, reverse search) — only when
   the owner asks.
 - ONE-SCREEN DASHBOARD (owner 2026-12-03 "one page, attractive, fits the screen — no scrolling"; module

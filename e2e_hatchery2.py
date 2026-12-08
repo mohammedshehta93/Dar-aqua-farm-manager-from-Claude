@@ -2,6 +2,7 @@
 # (eggs → jar → hapa → moved; fry skip the jar), every quantity an estimate, one stage per worker screen, time and
 # quantity rules, dead needs a reason, unrecorded losses shown, the destination is a real farm tank, the AquaManager
 # code filled later, corrections with a reason, void (never delete), the collection's time moves its lots.
+# 2026-12-08: hapa → the hatchery's nursing tanks (optional) → grow-out; the date maps; hapas apart in setup; the page keeps its place.
 import os, json; os.environ['E2E_PORT'] = '8894'
 import harness
 harness.DEFAULT_UNITS[:] = [(f'F2.S01T{t:02d}', 500, 100) for t in range(1, 3)]
@@ -11,7 +12,7 @@ with sync_playwright() as p:
     sb = MockSB(); sb.add_user('admin@example.com', 'admin123', role='admin', uid='u-admin')
     sb.add_user('hw@workers.dar-aqua.app', 'work123', role='worker', perms=['hatch_input', 'farm:HT'])
     c1, pa = new_page(p, sb); login(pa, 'admin@example.com', 'admin123'); pa.wait_for_function('() => !!window._cloudSyncDone', timeout=10000)
-    pa.evaluate("""daFeatSet('hatch', true); let c = daHtCfg(); c.tanks = [{name:'M1',kind:'mate'},{name:'M2',kind:'mate'},{name:'R1',kind:'rest'},{name:'J1',kind:'jar'},{name:'J2',kind:'jar'},{name:'H1',kind:'hapa'},{name:'H2',kind:'hapa'}]; daHtSaveCfg(c);
+    pa.evaluate("""daFeatSet('hatch', true); let c = daHtCfg(); c.tanks = [{name:'M1',kind:'mate'},{name:'M2',kind:'mate'},{name:'R1',kind:'rest'},{name:'J1',kind:'jar'},{name:'J2',kind:'jar'},{name:'H1',kind:'hapa'},{name:'H2',kind:'hapa'},{name:'N1',kind:'nurse'},{name:'N2',kind:'nurse'}]; daHtSaveCfg(c);
       daHtSaveRound('M1', {date:daAddDays(daToday(),-25), females:20, males:8, source:'R1', check:'ok'}); daHtSaveRound('M2', {date:daAddDays(daToday(),-25), females:20, males:8, source:'R1', check:'ok'}); _dataVer++;""")
     pa.wait_for_timeout(1500)
     D = lambda n: pa.evaluate(f"daAddDays(daToday(),{n})")
@@ -59,8 +60,11 @@ with sync_playwright() as p:
     pw.click(f'.htw-lot[data-id="{E}"]'); pw.wait_for_timeout(200)
     pw.fill('#htw-date', d1); pw.dispatch_event('#htw-date', 'change'); pw.wait_for_timeout(150); pw.fill('#htw-time', '15:00'); pw.fill('#htw-q', '3000'); pw.fill('#htw-dead', '300'); pw.fill('#htw-why', 'birds'); pw.click('#htw-save'); pw.wait_for_timeout(400)
     pw.click(f'.htw-lot[data-id="{E}"]'); pw.wait_for_timeout(200)
+    ch = pw.evaluate("[...document.querySelectorAll('.htw-go')].map(b=>b.dataset.v)")
+    check('P9b after the hapa the worker chooses: nursing tanks, or straight to the grow-out tanks', pw.evaluate("document.getElementById('htw-stage').dataset.stage") == 'choose' and ch == ['nurseIn', 'move'], ch)
+    pw.click('.htw-go[data-v="move"]'); pw.wait_for_timeout(200)
     opts = pw.evaluate("[...document.querySelectorAll('#htw-unit option')].map(o=>o.value).filter(Boolean)")
-    check('P10 the move goes to a REAL farm tank: the list has the farm tanks, never the hatchery\'s own', 'F2.S01T01' in opts and not any(o in opts for o in ['M1', 'J1', 'H1', 'R1']), opts)
+    check('P10 the move goes to a REAL farm tank: the list has the farm tanks, never the hatchery\'s own', 'F2.S01T01' in opts and not any(o in opts for o in ['M1', 'J1', 'H1', 'R1', 'N1']), opts)
     pw.fill('#htw-date', d1); pw.dispatch_event('#htw-date', 'change'); pw.wait_for_timeout(150); pw.fill('#htw-time', '16:00'); pw.fill('#htw-q', '3000'); pw.click('#htw-save'); pw.wait_for_timeout(200)
     m1 = pw.evaluate(f"!!daHtLotSt(daHtLots().find(l=>l.id==='{E}')).move")
     pw.select_option('#htw-unit', 'F2.S01T02'); pw.fill('#htw-q', '3100'); pw.click('#htw-save'); pw.wait_for_timeout(200)
@@ -96,7 +100,7 @@ with sync_playwright() as p:
     check('P19 voiding a stage that has later stages is refused', pa.evaluate("window._ht.form") != 'fix')
     mid = pa.evaluate(f"daHtLotSt(daHtLots().find(l=>l.id==='{E}')).move.id")
     pa.evaluate(f"daHtFixOpen('{mid}', 1)"); pa.wait_for_timeout(200); pa.fill('#ht-x-reason', 'wrong tank'); pa.click('#ht-x-save'); pa.wait_for_timeout(300)
-    check('P20 void the move: kept (struck, with its reason), the lot is open again at "moved"', pa.evaluate(f"(t=>t.void && !t.deleted)(getTX().find(t=>t.id==='{mid}'))") and pa.evaluate(f"daHtLotNext(daHtLots().find(l=>l.id==='{E}'))") == 'move' and 'wrong tank' in pa.inner_text('#ht-chain'))
+    check('P20 void the move: kept (struck, with its reason), the lot is open again after the hapa (nursing or grow-out)', pa.evaluate(f"(t=>t.void && !t.deleted)(getTX().find(t=>t.id==='{mid}'))") and pa.evaluate(f"daHtLotNext(daHtLots().find(l=>l.id==='{E}'))") == 'nurseIn' and pa.evaluate(f"daHtLotCan(daHtLots().find(l=>l.id==='{E}'), 'move')") and 'wrong tank' in pa.inner_text('#ht-chain'))
     pa.evaluate(f"window._daHtAllowDelete=false; deleteTX('{E}'); deleteTX('{ji}')"); pa.wait_for_timeout(200)
     check('P21 lots and stages are never deleted', pa.evaluate(f"getTX().some(t=>t.id==='{E}' && !t.deleted) && getTX().some(t=>t.id==='{ji}' && !t.deleted)"))
     # the collection's time moves its lots — refused when the jar-in would come before it
@@ -110,6 +114,42 @@ with sync_playwright() as p:
     pw.evaluate("daRealtimePull()"); pw.wait_for_timeout(1500)
     pw.evaluate(f"window._htw={{step:'lot', lot:'{F}', f:{{date:daAddDays(daToday(),-4), time:'09:00', q:800, place:'H2'}}}}; daHtWStage()"); pw.wait_for_timeout(300)
     check('P23 the fry lot goes straight to the hapa', pw.evaluate(f"(x=>x && x.q===800 && x.place==='H2')(daHtLotSt(daHtLots().find(l=>l.id==='{F}')).netIn)") and pw.evaluate(f"daHtLotNext(daHtLots().find(l=>l.id==='{F}'))") == 'netOut')
+    # fry lot: hapa → the hatchery's nursing tanks → grow-out
+    pw.evaluate(f"window._htw={{step:'lot', lot:'{F}', f:{{date:daAddDays(daToday(),-3), time:'09:00', q:700, dead:50, why:'birds'}}}}; daHtWStage()"); pw.wait_for_timeout(300)
+    pw.evaluate("show('hatch-w',true)"); pw.wait_for_timeout(200); pw.click(f'.htw-lot[data-id="{F}"]'); pw.wait_for_timeout(200)
+    lbl = pw.inner_text('#htw')
+    pw.click('.htw-go[data-v="nurseIn"]'); pw.wait_for_timeout(200)
+    nst = pw.evaluate("document.getElementById('htw-stage').dataset.stage"); pl = pw.evaluate("[...document.querySelectorAll('.htw-place')].map(b=>b.dataset.v)")
+    check('P23b nursing chosen: its own screen, starts with what came out of the hapa (700), places = the nursing tanks only', nst == 'nurseIn' and pw.input_value('#htw-q') == '700' and pl == ['N1', 'N2'], [nst, pl])
+    pw.fill('#htw-date', D(-3)); pw.dispatch_event('#htw-date', 'change'); pw.wait_for_timeout(150); pw.fill('#htw-time', '10:00'); pw.click('.htw-place[data-v="N1"]'); pw.wait_for_timeout(100); pw.click('#htw-save'); pw.wait_for_timeout(300)
+    fl = f"daHtLots().find(l=>l.id==='{F}')"
+    check('P23c nursing-in saved in N1; next = nursing out; the move is not allowed before it', pw.evaluate(f"(x=>x && x.place==='N1' && x.q===700)(daHtLotSt({fl}).nurseIn)") and pw.evaluate(f"daHtLotNext({fl})") == 'nurseOut' and not pw.evaluate(f"daHtLotCan({fl}, 'move')"))
+    pw.evaluate(f"window._htw={{step:'lot', lot:'{F}', f:{{date:daAddDays(daToday(),-1), time:'09:00', q:650, dead:50, why:'weak'}}}}; daHtWStage()"); pw.wait_for_timeout(200)
+    pw.evaluate(f"window._htw={{step:'lot', lot:'{F}', f:{{date:daToday(), time:'00:01', q:650, unit:'F2.S01T01', size:5, sizeU:'g'}}}}; daHtWStage()"); pw.wait_for_timeout(300)
+    fs = pw.evaluate(f"daHtLotSteps({fl}).filter(k=>daHtLotSt({fl})[k])")
+    check('P23d fry lot: hapa → nursing → grow-out, every step kept', fs == ['netIn', 'netOut', 'nurseIn', 'nurseOut', 'move'] and pw.evaluate(f"daHtLotSt({fl}).move.unitTo") == 'F2.S01T01', fs)
+    pw.evaluate(f"window._htw={{step:'lot', lot:'{E}', f:{{stg:'move', date:'{d1}', time:'17:00', q:3000, unit:'F2.S01T02'}}}}; daHtWStage()"); pw.wait_for_timeout(300)
+    pa.evaluate("daRealtimePull()"); pa.wait_for_timeout(1500)
+    pa.evaluate(f"window._ht={{tab:'lots', lot:'{F}'}}; show('hatch',true)"); pa.wait_for_timeout(300)
+    rows = pa.evaluate("[...document.querySelectorAll('#ht-chain .ht-stg')].map(r=>r.dataset.stage)")
+    eggsRows = pa.evaluate(f"window._ht.lot='{E}'; show('hatch',true); [...document.querySelectorAll('#ht-chain .ht-stg')].map(r=>r.dataset.stage)")
+    check('P23e lot page: the nursing rows with their tank and time; a lot moved straight from the hapa shows no nursing rows', rows == ['col', 'netIn', 'netOut', 'nurseIn', 'nurseOut', 'move'] and eggsRows == ['col', 'jarIn', 'jarOut', 'netIn', 'netOut', 'move'], [rows, eggsRows])
+    # map tab
+    pa.evaluate("window._ht={tab:'map'}; show('hatch',true)"); pa.wait_for_timeout(300)
+    mp = pa.evaluate(f"""(()=>{{ const r = document.querySelector('.ht-lmrow[data-id="{F}"]'); if(!r) return null; const c = d => r.querySelector('.ht-c[data-d="'+d+'"]');
+      return {{col:c('{d5}').innerText, hapa:getComputedStyle(c(daAddDays(daToday(),-4))).backgroundColor, nurse:getComputedStyle(c(daAddDays(daToday(),-2))).backgroundColor, moved:c(daToday()).innerText,
+        today:!!document.querySelector('#ht-lmap .ht-day[data-d="'+daToday()+'"]'), tl:document.querySelectorAll('#ht-tl .ht-tlrow').length}}; }})()""")
+    check('P26 map tab: the broodstock map + a lots map (✓ collected, hapa blue, nursing yellow, 🚚 moved, today in red)', mp == {'col':'✓', 'hapa':'rgb(186, 230, 253)', 'nurse':'rgb(253, 230, 138)', 'moved':'🚚', 'today':True, 'tl':2}, mp)
+    # setup: hapas in their own card; deleting keeps the page where it was
+    pa.set_viewport_size({'width': 1000, 'height': 500})
+    pa.evaluate("window._ht={tab:'setup'}; window._htEdit=null; let c=daHtCfg(); for(let i=1;i<=30;i++) c.tanks.push({name:'X'+i, kind:'nurse'}); daHtSaveCfg(c); show('hatch',true)"); pa.wait_for_timeout(300)
+    hp = pa.evaluate("[...document.querySelectorAll('#ht-hapas .ht-tname')].map(i=>i.value)"); hin = pa.evaluate("[...document.querySelectorAll('#ht-tanks .ht-tname')].map(i=>i.value).includes('H1')")
+    pa.evaluate("document.querySelector('#ht-tanks tr:last-child button').scrollIntoView({block:'center'})"); pa.wait_for_timeout(100)
+    y0 = pa.evaluate("window.scrollY"); n0 = pa.evaluate("document.querySelectorAll('#ht-tanks .ht-tname').length")
+    pa.evaluate("document.querySelector('#ht-tanks tr:last-child button').click()"); pa.wait_for_timeout(300)
+    y1 = pa.evaluate("window.scrollY"); n1 = pa.evaluate("document.querySelectorAll('#ht-tanks .ht-tname').length")
+    check('P27 setup: hapas listed apart ("outside the hatchery"); deleting a tank keeps the page where it was', hp == ['H1', 'H2'] and not hin and n1 == n0 - 1 and y0 > 300 and abs(y1 - y0) < 5, [hp, hin, y0, y1, n0, n1])
+    pa.evaluate("window._ht={tab:'lots'}; window._htEdit=null"); pa.set_viewport_size({'width': 1280, 'height': 800})
     pa.evaluate("toggleLang && toggleLang()"); pa.wait_for_timeout(300); pa.evaluate(f"window._ht={{tab:'lots', lot:'{E}'}}; show('hatch',true)"); pa.wait_for_timeout(300)
     check('P24 lot page in English', 'The chain' in pa.inner_text('#content') and 'Jar out' in pa.inner_text('#content'))
     pa.evaluate("toggleLang && toggleLang()"); pa.wait_for_timeout(300)

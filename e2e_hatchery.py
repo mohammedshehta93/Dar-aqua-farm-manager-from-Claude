@@ -117,7 +117,7 @@ with sync_playwright() as p:
     tl = pa.evaluate("""(()=>{ const rows=[...document.querySelectorAll('#ht-tl tr')].slice(2); const get=n=>rows.find(r=>r.cells[0].textContent===n);
       const cell=(n,d)=>[...get(n).querySelectorAll('.ht-c')].find(c=>c.dataset.d===d);
       return {m2h: cell('M2', daAddDays(daToday(),6))?.textContent, m2blue: cell('M2', daToday())?.style.background, m1start: get('M1').querySelectorAll('.ht-c').length}; })()""")
-    check('H28 timeline: H on the planned day, blue while growing to the first collection', tl['m2h'] == 'H' and 'rgb(191, 219, 254)' in (tl['m2blue'] or ''), tl)
+    check('H28 timeline: H on the planned day, blue while growing to the first collection', tl['m2h'] == 'H' and 'rgb(157, 195, 230)' in (tl['m2blue'] or ''), tl)
     pa.evaluate("let c=daHtCfg(); c.tanks.push({name:'M9',kind:'mate'}); daHtSaveCfg(c); window._ht.tank=null; show('hatch',true)"); pa.wait_for_timeout(300)
     check('H28b an empty tank shows nothing in "days" (no "undefined")', 'undefined' not in pa.inner_text('#ht-plan'))
     pa.evaluate("""(()=>{ const N=Date.now; Date.now=()=>1700000000000; try{ daHtSaveRound('M9',{date:daAddDays(daToday(),-30),females:5,males:2,check:'ok'}); daHtSaveCollect('M9',{date:daAddDays(daToday(),-9),kind:'eggs'}); daHtSaveCollect('M9',{date:daAddDays(daToday(),-3),kind:'fry'}); } finally{ Date.now=N; } _dataVer++; })()""")
