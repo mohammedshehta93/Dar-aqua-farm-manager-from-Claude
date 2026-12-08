@@ -163,6 +163,22 @@ with sync_playwright() as p:
     got = pa.evaluate("['M3','M4','M5'].map(t=>(r=>r ? [r.date, r.females, r.males, r.source, r.fSize, r.check] : null)(daHtCur(t)))")
     check('P28 stock several tanks on one page: only the empty ones listed; the "all tanks" row fills empty cells; one wrong row → nothing saved; only ticked tanks saved',
           bt == ['M3', 'M4', 'M5'] and none and got == [[D(-10), 25, 10, 'R1', '300', 'ok'], [D(-10), 20, 10, 'R1', '300', 'ok'], None] and pa.evaluate("!document.getElementById('ht-bulk') && !!document.getElementById('ht-plan')"), [bt, none, got])
+    # the collection sheet: every stocked tank on one page
+    pa.evaluate("window._ht={tab:'plan'}; show('hatch',true)"); pa.wait_for_timeout(300); pa.click('#ht-cs-open'); pa.wait_for_timeout(300)
+    cr = pa.evaluate("[...document.querySelectorAll('.ht-cs-row')].map(r=>r.dataset.tank)"); c1t = pa.inner_text('.ht-cs-row[data-tank="M1"] .ht-cs-c[data-n="1"]')
+    pa.fill('#ht-cs-all .ht-cs-date', D(-1)); pa.dispatch_event('#ht-cs-all .ht-cs-date', 'change'); pa.wait_for_timeout(200)
+    pa.fill('#ht-cs-all .ht-cs-time', '08:30'); pa.dispatch_event('#ht-cs-all .ht-cs-time', 'change'); pa.wait_for_timeout(200)
+    pa.select_option('#ht-cs-all .ht-cs-method', 'volume'); pa.wait_for_timeout(200)
+    pa.fill('.ht-cs-row[data-tank="M3"] .ht-cs-eggs', '1200'); pa.fill('.ht-cs-row[data-tank="M4"] .ht-cs-plan', D(5)); pa.dispatch_event('.ht-cs-row[data-tank="M4"] .ht-cs-plan', 'change')
+    pa.fill('.ht-cs-row[data-tank="M4"] .ht-cs-fry', '0'); pa.click('#ht-cs-save'); pa.wait_for_timeout(300)
+    none2 = pa.evaluate("!daHtCollects('M3', daHtCur('M3').round).length && !daHtCollects('M4', daHtCur('M4').round).length")
+    pa.fill('.ht-cs-row[data-tank="M4"] .ht-cs-fry', ''); pa.click('#ht-cs-save'); pa.wait_for_timeout(400)
+    m3 = pa.evaluate("(c=>c && {d:c.actual, t:c.time, k:c.kind, np:c.noPlan, lots:daHtLots().filter(l=>l.collect===c.id).map(l=>[l.kind,l.qty,l.method])})(daHtCollects('M3', daHtCur('M3').round)[0])")
+    m4 = pa.evaluate("daHtCollects('M4', daHtCur('M4').round).map(c=>[c.plan, !!c.actual, !!c.apBy])")
+    check('P29 collection sheet: every stocked tank, collection 1 with its date + quantities; the green row fills day / time / method; one wrong row → nothing saved; plans and collections saved together',
+          cr == ['M1', 'M2', 'M3', 'M4'] and '5,000' in c1t and '800' in c1t and none2 and m3 == {'d':D(-1), 't':'08:30', 'k':'eggs', 'np':True, 'lots':[['eggs', 1200, 'volume']]} and m4 == [[D(5), False, False]], [cr, c1t, none2, m3, m4])
+    stay = pa.evaluate("!!document.getElementById('ht-cs')"); pa.check('.ht-cs-row[data-tank="M4"] .ht-cs-ap'); pa.click('#ht-cs-save'); pa.wait_for_timeout(300)
+    check('P30 the sheet stays open after saving (with the new collection); approve the plans from it', stay and pa.evaluate("daHtCollects('M4', daHtCur('M4').round).map(c=>!!c.apBy)") == [True] and '1,200' in pa.evaluate("(document.getElementById('ht-cs')||{innerText:''}).innerText + daHtCsHtml()"))
     pa.evaluate("toggleLang && toggleLang()"); pa.wait_for_timeout(300); pa.evaluate(f"window._ht={{tab:'lots', lot:'{E}'}}; show('hatch',true)"); pa.wait_for_timeout(300)
     check('P24 lot page in English', 'The chain' in pa.inner_text('#content') and 'Jar out' in pa.inner_text('#content'))
     pa.evaluate("toggleLang && toggleLang()"); pa.wait_for_timeout(300)
