@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-09 HATCHERY OPENS FROM THE FARM PICKER, 2026-12-08 HATCHERY: WHAT EACH FEMALE CARRIED, COLLECTION SHEET (all tanks, one page), STOCK SEVERAL TANKS ON ONE PAGE, NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -154,6 +154,106 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   DONE (owner, 2026-11-26): SQL run, Worker + 3 secrets + cron set, notifications arrive with their text. daPushEnable names the failing step in the
   toast ([permission|service|subscribe|save]; "table not set up" for 42P01 / 404) and keeps window._daPushErr. Worker URL assumed
   farm-push.mohammedshehta86.workers.dev (change DA_PUSH_URL if different).
+- HATCHERY, phase 1 of 4 (owner 2026-12-07; module `hatchery.js`, test `e2e_hatchery` on synthetic tanks M1–M4 / R1–R2).
+  Owner's spec (not in the repo): every egg / fry lot traceable from the broodstock tank to the grow-out tank; ISO forms
+  printed from the records. Built in phases, each tested + handed over before the next: (1) site, tanks, broodstock rounds,
+  the Plan sheet; (2) the LOT: plan + approval → collection (eggs / fry, quantity ESTIMATED for now, room for "counted")
+  → jar (in / out / duration) → outer net = hapa in open outdoor ponds (~2.5 × 4 × 1 m, 10 m³) → transfer, mortality at
+  every stage, timing + quantity rules, one worker screen per stage; (3) transfer = a fish entry on the destination tank
+  (a REAL farm_units tank, chosen from the list; the existing entry + review flow), A4 trace page per lot, reverse search
+  from a tank or an AquaManager batch code (typed by hand at the transfer — NO AquaManager link); (4) Collection Log +
+  Broodstock Log prints in the farm's form style, periodic lab tests. Owner's answers: the hatchery is its OWN site
+  (F3 "Nursery" stays as it is — fry are moved there); form codes / Rev are blank until the owner assigns them.
+  PHASE 1 (done): add-on 'hatch' (🧩 card, off by default; turning it on registers the site in the farms registry).
+  Synced setting DA_HT_KEY 'daracqua_settings_v2_hatch' {site 'HT', siteName, tanks:[{name, kind mate|rest}], collects 2,
+  soon 2, firstMin 19, firstMax 24, gap 15 (suggestion only), minRest 0 (= no check), days 42, start, forms {collect,
+  brood}:{code, rev}}. Hatchery tanks live ONLY there (owner agreed): never in farm_units → never in the feed sheet, FCR,
+  density, AquaManager compare. No tank names in the code (setup adds a series: prefix + from–to). Records in
+  transactions (unit '', farm = site, status 'ok' — not in the review queue): hatch_round id hr-<tank>-<n> {tank, round,
+  date, females, males, fSize, mSize, source, restStart (→ rest days, ⚠️ short when < minRest), check ok|bad, checkNote,
+  doneBy, note, outDate, outF, outM (blank = all), outTo, outNote}; hatch_collect id hc-<tank>-<round>-<daHtUid = base36 time + 4 random chars; two saves in one millisecond once
+  shared an id and the cloud kept one — e2e H28c> {no,
+  plan, planBy, planAt, apBy, apAt, actual, time, kind eggs|fry|both, note, noPlan, doneBy, date = actual || plan}.
+  Statuses = the farm's Excel Plan sheet: collection done / noplan / overdue (plan < today) / noapproval / soon
+  (≤ soon days) / planned; tank empty / change (≥ collects done in the round) / the next collection's. An actual saved
+  without a plan approved (and written) BEFORE it is still saved, flagged noPlan ("No prior plan (recorded after the
+  event)"); the worker is told before saving. NOTHING DELETED: deleteTX refuses hatch_* (window._daHtAllowDelete is the
+  only escape, for tests / admin repair); ✏️ correction needs a reason (fixReason + fixAt, old values in history) and
+  🚫 void = void + voidReason (struck through, not counted). Checks: no future dates, nothing before the round start, a
+  round change not before a recorded collection. Permissions (getPermsList, before the 📍 sites): hatch_view ·
+  hatch_input · hatch_approve (plan + approve) · hatch_manage (setup, plan, correct) — and the user's 📍 sites must
+  include the hatchery site (daHtSiteOk). Pages: 'hatch' (🏠 menu; office: Plan table like the sheet, status chips,
+  day timeline 🟦 to the first collection / 🟩 after / ✓ / H / today red; tank card: rounds = Broodstock record,
+  collections, plan / approve / record / change broodstock / ✏️ / 🚫; ⚙️ setup) and 'hatch-w' (worker bar 🐣; home page
+  of a hatchery-only worker; tiles per tank → ✅ collected (today / yesterday / date, eggs / fry / both) or 🔄 changed
+  broodstock (out ♀ ♂ + where, in ♀ ♂ + from which resting tank, condition) — 4 languages ar / en / ur / bn from its OWN
+  chips (localStorage da_hatch_lang, per device; Bengali exists only here — the Urdu / Bengali texts need a native
+  speaker's check). Dashboard "today" lists collections and broodstock changes. DA_TYPE names both record kinds.
+  PHASE 2 (done, owner 2026-12-07; test `e2e_hatchery2`, synthetic tanks M1 + J1–J2 + H1–H2 + farm tanks F2.*):
+  worker languages are now ar / en ONLY (owner: Urdu / Bengali later, for the phone worker only — DA_HT_W keeps their
+  phase-1 texts, DA_HT_LANGS ['ar','en'] decides the chips; daHtLang falls back to ar). Tank kinds + 'jar' and 'hapa'
+  (daHtPlaces(kind); daHtMate = mate or no kind). A collection now has time (required), eggs and / or fry quantities
+  (ESTIMATED: qtyCnt / qCnt false, chip "تقديري"; "معدود" exists for later) and method volume|weight|count (DA_HT_METH).
+  Each product of a collection = one LOT: hatch_lot id hl-<tank>-<daHtUid> {code <tank>-<date>-<seq>, tank, round,
+  collect, kind eggs|fry, date, time, qty, qtyCnt, method}. Each step = its own hatch_stage record id
+  hs-<lot id part>-<stage>[-uid] {lot, code, tank, stage, at 'YYYY-MM-DDTHH:MM', date, q, qCnt, dead + why (out stages),
+  place (jar / hapa name), unitTo + farmTo + size + sizeU + code (move: a REAL farm tank from daHtDest = RAW +
+  getFarmUnits minus the hatchery site, nurseries first; AquaManager code optional, filled later from the lot page with
+  no reason since it was empty), note}. Steps (DA_HT_STG): eggs jarIn → jarOut → netIn → netOut → move; fry skip the jar.
+  Rules (daHtCheckStage / daHtLotProblems): order, no future, not before the previous step, in ≤ what came out before,
+  out + dead ≤ what went in, dead needs a reason, move needs a tank. Losses nobody recorded are NOT refused (estimates):
+  daHtLotGaps shows them as a warning on the lot page. Pages: 🥚 Lots tab (open lots; ☑ all) → lot page (chain table with
+  durations daHtDur "3 يوم 1 س", gaps, ✏️ / 🚫 per stage — a stage with later stages can't be voided; voiding the move
+  reopens the lot). Corrections re-run the chain rules (daHtLotCheckWith); correcting a collection's time / date moves its
+  lots (refused if a jar-in would then be before it); voiding a collection voids its lots. daHtFixOpen opens the page that
+  shows the form (tank card for rounds / collections, lot page for lots / stages). Worker screen: open lots under the
+  tanks with their next step, one stage per screen; "in" starts with the previous quantity, "out" is typed. Dashboard
+  2026-12-08 (owner: "you forgot the nursing; the hapa is OUTSIDE the hatchery; editing / deleting a tank sends me to the
+  top; I need a date map like the sheet"): real flow = jar → hapa (outside, until ~1–2 g) → the hatchery's NURSING tanks
+  (kind 'nurse', ~24 tanks, 1–2 months) → grow-out; or hapa → grow-out straight when nursing is full / per plan. Stages
+  nurseIn {place: a 'nurse' tank} / nurseOut added between netOut and move; after the hapa the next step is a CHOICE
+  (daHtLotCan: nurseIn or move; worker screen 'choose' with .htw-go nurseIn | move, f.stg); daHtLotSteps(l, St) drops
+  the nursing steps once a lot is moved without a nursing-in; daHtLotPrev walks back to the last RECORDED step (a skipped
+  nursing → the hapa). Voiding the move reopens the lot at the choice. Setup: hapas in their own card "🌊 outside the
+  hatchery" (#ht-hapas; kind label "هابا (برا المفرخ)"). daHtKeepScroll: renderHatch re-renders of the SAME page
+  (tab|tank|lot) restore the scroll after show()'s scroll-to-top; another page still opens at the top. 🗓️ Map tab:
+  daHtTimelineHtml restyled like the Excel Plan sheet (month row, day row, today red, blue to the first collection,
+  green after it up to the day before H / today, ✓ green, H orange, tank → its card) + daHtLotMapHtml (#ht-lmap: one row per
+  open lot or moved in the last 30 days; jar purple, hapa blue, nursing yellow, waiting grey, ✓ collected, 🚚 moved).
+  STOCK SEVERAL TANKS AT ONCE (owner 2026-12-08: "not one tank at a time"): Plan page button #ht-bulk-open (input or
+  manage, when empty mating tanks exist) → s.form 'bulk' → daHtBulkHtml (#ht-bulk-t): one row per EMPTY mating tank
+  (.ht-b-row, ☑ .ht-b-on, #ht-b-allon) + an "all tanks" row #ht-b-all; a row's empty cell takes the all-tanks value
+  (daHtBulkRow; date boxes show it since they have no placeholder). daHtBulkSave checks every ticked row with
+  daHtCheckRound FIRST — one wrong row → nothing saved, the row turns red — then daHtSaveRound per tank (same records as
+  the tank card). Broodstock CHANGES stay on the tank card (closing a round needs its own out numbers).
+  COLLECTION SHEET (owner 2026-12-08: "collections, the second one, the quantity — all in ONE sheet, by date"): Plan page
+  button #ht-cs-open → s.form 'csheet' → daHtCsHtml (#ht-cs-t): one row per STOCKED mating tank (.ht-cs-row): round,
+  "Collection 1..N" cells (.ht-cs-c[data-n]; N = max(collects, most done): date + time + 🥚/🐟 quantities summed from its
+  lots, ⚠️ = no prior plan; the next column shows the plan + ✔️), status + days, then inputs: next plan (.ht-cs-plan,
+  daHtCanPlan; suggestion under it), approve ☑ (.ht-cs-ap, daHtCanApprove, only a written plan), and the collection
+  (.ht-cs-date / -time / -eggs / -fry / -method / -note; input or manage). Green row #ht-cs-all = default day / time /
+  method for empty cells. Kind comes from the quantities (eggs, fry, both). daHtCsSave checks EVERY row first (plan date
+  ≥ round start, daHtCheckCollect) — one wrong row → nothing saved (row red); a tank past its collections asks once; then
+  plans (same fields as daHtPlanSave), approvals, daHtSaveCollect (lots made as on the tank card). The sheet stays open
+  after saving.
+  WHAT EACH FEMALE CARRIED (owner 2026-12-08: after a tank's harvest the worker says how many females carried fertilised
+  eggs, fry, white unfertilised eggs, nothing): hatch_collect + mEggs / mFry / mWhite / mEmpty (integers). daHtCheckCollect
+  REQUIRES all four (0 allowed, at least one > 0, sum ≤ the round's females) on every entry point: worker screen
+  (#htw-mEggs…), tank card (#ht-f-mEggs…), collection sheet (.ht-cs-mEggs…). Shown as "♀ 🥚n 🐟n ⚪n ⭕n" (daHtMomTxt) in
+  the tank card notes and the sheet cells; correctable (DA_HT_FIXF / DA_HT_FIXNUM). Collections saved before this have
+  no counts (shown blank). daHtMom() lists the four keys.
+  FARM PICKER → HATCHERY (owner 2026-12-09: on the phone, picking "المفرخ" showed an empty farm page like F3): the
+  hatchery site is in the farms registry, so it is in the farm picker / phone chips, but setFarm only filtered the farm
+  pages. Wrapper (in the _daHtWrapped block): setFarm → daHtFarmGo(f) opens daHtSiteView() ('hatch' for view, else
+  'hatch-w' for input) when the hatchery site is picked, and goes back to homeView() when another farm is picked from a
+  hatchery page; show → daHtRoute(v) sends 'dashboard' to the hatchery while farmFilter is the hatchery site. Test P31.
+  The ROOT copies the owner uploaded (hatchery.js, e2e_hatchery*.py, HANDOFF.md at the repo root, 2026-12-08) belong in
+  dev/modules, dev/tests, dev — move them there.
+  Not yet: mortality DURING the 1–2 months of nursing is entered only at nursing-out (ask the owner if a daily / weekly
+  count is wanted there). NOTE for vars: update_functions.js only replaces functions — DA_HT_TKIND / DA_HT_STG / DA_HT_W2
+  were copied into index.html by exact edits (check `module statement in index.html` before a push).
+  "today" lists stages. Phase 3 next (move → fish entry on the destination tank, A4 trace, reverse search) — only when
+  the owner asks.
 - ONE-SCREEN DASHBOARD (owner 2026-12-03 "one page, attractive, fits the screen — no scrolling"; module
   `dash_onepage.js`, test `e2e_dashone`). VIEWS.dashboard (wraps the final one, so it is merged LAST) = renderDashOne:
   #dash1 = title line (greeting, #wr-card restyled as a chip, #d1-crit, #d1-full) + 6 KPI tiles (.d1-k) + 3 columns

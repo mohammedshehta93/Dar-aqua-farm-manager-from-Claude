@@ -20825,6 +20825,12 @@ function daHtWStage(){
   var k = f.stg && daHtLotCan(l, f.stg) ? f.stg : daHtLotNext(l), msg = daHtCheckStage(l, k, f); if(msg){ toast(msg); return; }
   daHtStageSave(l, k, f); s.step = 'tanks'; s.f = {}; toast(k === 'move' ? W.lotDone : W.saved); show('hatch-w', true);
 }
+function daHtFarmGo(f){   // after the farm picker changed: into the hatchery when it is picked; back home when another farm is picked from it
+  if(!daHtOn() || farmFilter !== f) return; var site = daHtCfg().site, hv = currentView === 'hatch' || currentView === 'hatch-w';
+  if(f === site){ if(!hv && daHtSiteView()) show(daHtSiteView()); } else if(hv) show(homeView()); }
+function daHtRoute(v){   // owner 2026-12-09: the hatchery site chosen on top → its home is the hatchery, not an empty farm dashboard
+  try{ if(v === 'dashboard' && daHtOn() && farmFilter === daHtCfg().site && daHtSiteView()) return daHtSiteView(); }catch(e){} return v; }
+function daHtSiteView(){ return daHtCanView() ? 'hatch' : daHtCanInput() ? 'hatch-w' : ''; }
 if(!window._daHtWrapped){
   window._daHtWrapped = true;
   VIEWS['hatch'] = renderHatch; VIEWS['hatch-w'] = renderHatchW;
@@ -20841,6 +20847,10 @@ if(!window._daHtWrapped){
   var _homePreHt = homeView;
   homeView = function(){ var v = _homePreHt.apply(this, arguments);
     try{ if(currentUser && currentUserRole === 'worker' && (v === 'help' || !canAccessView(v)) && canAccessView('hatch-w')) return 'hatch-w'; }catch(e){} return v; };
+  var _sfPreHt = setFarm;
+  setFarm = function(f){ var r = _sfPreHt.apply(this, arguments); try{ daHtFarmGo(f); }catch(e){} return r; };
+  var _showPreHt = show;
+  show = function(v){ var a = Array.prototype.slice.call(arguments); a[0] = daHtRoute(v); return _showPreHt.apply(this, a); };
   var _delPreHt = deleteTX;
   deleteTX = function(id){ var t = getTX().filter(function(x){ return x.id === id; })[0];
     if(t && /^hatch_/.test(t.type || '') && !window._daHtAllowDelete){ toast(isAr ? '⛔ سجلات المفرخ مش بتتمسح — صحّحها أو الغيها بسبب من صفحة المفرخ' : '⛔ Hatchery records are never deleted — correct or void them with a reason'); return; }
