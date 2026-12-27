@@ -13,7 +13,7 @@ with sync_playwright() as p:
     check('S1 old keys scrubbed from this device', 'cfut_' not in local and 'sk-ant' not in local and 'AIza' not in local, local[:120])
     check('S1 old keys scrubbed from the farm cloud copy', 'cfut_' not in json.dumps(sb.settings.get('farm-main', {})) and 'sk-ant' not in json.dumps(sb.settings.get('farm-main', {})))
     pg.evaluate("show('settings')"); pg.wait_for_timeout(300)
-    check('S2 no token / key fields in settings anymore', not pg.query_selector('#st-cf-token') and 'st-cf-token' not in pg.content() and pg.evaluate("() => renderSettings.toString().indexOf('مفيش مفاتيح') >= 0"))
+    check('S2 no token / key fields in settings anymore', not pg.query_selector('#st-cf-token') and 'st-cf-token' not in pg.content() and pg.evaluate("() => (renderSettings._orig || renderSettings).toString().indexOf('مفيش مفاتيح') >= 0"))
     pg.evaluate("show('ai')"); pg.wait_for_timeout(300)
     pg.evaluate("window.DA_AI_URL=''"); 
     hook_toasts(pg)

@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-09 HATCHERY OPENS FROM THE FARM PICKER, 2026-12-08 HATCHERY: WHAT EACH FEMALE CARRIED, COLLECTION SHEET (all tanks, one page), STOCK SEVERAL TANKS ON ONE PAGE, NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-27 A SITE-LIMITED USER SEES ONLY HIS SITE ON EVERY PAGE, 2026-12-09 HATCHERY OPENS FROM THE FARM PICKER, 2026-12-08 HATCHERY: WHAT EACH FEMALE CARRIED, COLLECTION SHEET (all tanks, one page), STOCK SEVERAL TANKS ON ONE PAGE, NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -717,6 +717,20 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   field (the feed sheet hides it when farmFilter is a farm). NEW FARMS ON PHONES: 🔄 (daTabRefresh) now also runs
   daPullSettings (custom units + farms registry are synced settings, pulled only every 4th realtime tick before), and
   after a pull that changed data an open feed / testing / sampling sheet redraws when nothing is typed or focused.
+- SITE LIMIT APPLIED TO THE DATA (owner 2026-12-27; module `site_data_limit.js`, test `e2e_sitedata`): the owner asked
+  for workers to reach only their own tanks (FH1 → FH1's tanks), chosen per user — he chose the SITE level (not
+  sections / single tanks), which "📍 المكان" already offered; but an audit (user with farm:F1 opening every page it
+  can) found F2 tanks / records on ~12 pages that read records or RAW directly (unit-tx, tx-reports, survival,
+  farm-report, review-queue, audit-log, ras-load, audit-report, traceability, dashboard's last activity, Settings →
+  farms card). Now, for a limited user (daScopeFarms() = daUserFarms(), memo per user/role/_dataVer; null for the admin
+  or no site ticked): getTX() returns only records whose farm — else the unit's prefix ("F2.S01T01" → F2) — is allowed
+  (no farm & no unit → kept); _txLiveRows and allUnitNames only allowed farms; renderSettings / renderTraceability run
+  with RAW and getFarmsRegistry swapped to the allowed farms and restored in finally (daScopeRender; VIEWS entries
+  re-pointed). SAFETY: saveTX(arr) with only allowed records puts back the other sites' records from the full list
+  (_getTXPreSc) → add / edit / delete on a filtered list never drops another site; a list holding other sites' records
+  is saved as given. daMergeRows / daApplyFull / daRunImport / daRenameUnit run with the full list (daScopeOffRun,
+  window._daScopeOff; for async ones the part before the first await). This hides data in the app only — the cloud
+  still sends every site's rows to a limited phone (true isolation would need per-site row security in Supabase).
 - SAMPLING SHEET + IN-APP CALENDAR (owner 2026-11-08; module `samp_sheet.js`, test `e2e_sampsheet`): VIEWS['tx-sampling']
   = one sheet per farm (tanks with fish on the day, grouped by section): last sample shown, avg g + fish weighed, change
   g / g-per-day while typing, yellow when < 97 % or > 2× last; same day edited in place (id sp-<unit>-<date>); ids
