@@ -195,9 +195,12 @@ function daHtLotNext(l, St){ St = St || daHtLotSt(l); var S = daHtLotSteps(l, St
 function daHtLotStart(l){ return l.date + 'T' + (l.time || '00:00'); }
 function daHtLotPrev(l, stage, St){   // where this stage starts from: the stage before it, or the collection
   St = St || daHtLotSt(l); var S = daHtLotSteps(l, St), i = S.indexOf(stage), p = null; for(var j = i - 1; j >= 0 && !p; j--) p = St[S[j]] || null;   // a skipped nursing → the hapa
-  return p ? {at:p.at, q:+p.q || 0, stage:S[i - 1]} : {at:daHtLotStart(l), q:+l.qty || 0, stage:'col'}; }
+  var nd = stage === 'nurseOut' ? daHtNDSum(l) : 0;   // the daily nursing deaths come off what went in
+  return p ? {at:p.at, q:(+p.q || 0) - nd, stage:S[i - 1]} : {at:daHtLotStart(l), q:+l.qty || 0, stage:'col'}; }
 function daHtLotNow(l, St){ St = St || daHtLotSt(l); var q = +l.qty || 0, last = 'col', dead = 0;
-  daHtLotSteps(l, St).forEach(function(k){ var x = St[k]; if(x){ q = +x.q || 0; last = k; dead += +x.dead || 0; } }); return {q:q, stage:last, dead:dead, next:daHtLotNext(l, St)}; }
+  daHtLotSteps(l, St).forEach(function(k){ var x = St[k]; if(x){ q = +x.q || 0; last = k; dead += +x.dead || 0; } });
+  var nd = St.nurseIn ? daHtNDSum(l) : 0; dead += nd; if(last === 'nurseIn') q = Math.max(0, q - nd);   // daily deaths while in nursing
+  return {q:q, stage:last, dead:dead, next:daHtLotNext(l, St)}; }
 function daHtLotProblems(l, St){   // hard rules (used before saving a correction) — [] when the chain is right
   St = St || daHtLotSt(l); var W = daHtW(), out = [], S = daHtLotSteps(l, St), now = daHtNow(), seen = true;
   S.forEach(function(k){ var x = St[k]; if(!x){ seen = false; return; } if(!seen){ out.push(W.order + ': ' + W['s_' + k]); return; }
@@ -231,6 +234,78 @@ function daHtDest(){   // REAL farm tanks (the app's units) — never the hatche
   (typeof getFarmUnits === 'function' ? getFarmUnits() : []).forEach(function(u){ push(u.name || u.unit, u.farm); });
   var nur = function(f){ return typeof daCmpIsNursery === 'function' && daCmpIsNursery(f) ? 0 : 1; }, site = daHtCfg().site;
   return L.filter(function(x){ return x.farm !== site; }).sort(function(a, b){ return nur(a.farm) - nur(b.farm) || String(a.farm).localeCompare(String(b.farm)) || String(a.unit).localeCompare(String(b.unit), undefined, {numeric:true}); }); }
+// ── NURSING: deaths recorded EVERY DAY while the lot is in the nursing tanks (owner 2026-12-28) ──
+// record hatch_ndead {lot, date, dead, note}, one per lot per day (id hn-<lot>-<date>; saving the same day again updates it,
+// with its history). They come off what went into nursing (daHtLotPrev of nurseOut, daHtLotNow); "nursing out" then
+// asks only for what is left. 0 is a real entry ("checked, none dead"): days with no entry are shown as missing.
+function daHtNDW(){ var ar = daHtLang() === 'ar'; return ar ? {title:'💀 نفوق التحضين اليومي', btn:'💀 نفوق التحضين — النهارده', date:'اليوم', lot:'الدفعة', tank:'تانك التحضين', since:'من', inQ:'دخل', deadSoFar:'نفق لحد دلوقتي', now:'الموجود', today:'نافق اليوم', note:'ملاحظة', save:'💾 حفظ', none:'مفيش دفعات في التحضين دلوقتي', miss:'يوم من غير تسجيل', notYet:'دفعة لسه متسجلش النهارده', allDone:'كله متسجل النهارده', needInt:'⚠️ النافق رقم صحيح', tooMany:'⚠️ النافق أكتر من الموجود', badDate:'⚠️ اليوم لازم يكون من يوم دخول التحضين لحد النهارده', notIn:'⚠️ الدفعة مش في التحضين', saved:'✅ اتسجل نفوق ', empty:'اكتب نافق اليوم (0 لو مفيش)', total:'الإجمالي', by:'مين', hint:'سجّل كل يوم حتى لو 0 — الأيام الناقصة بتبان ⚠️. لو سجلت نفس اليوم تاني بيتعدّل (والتعديل بيتحفظ في السجل).'}
+  : {title:'💀 Daily nursing deaths', btn:'💀 Nursing deaths — today', date:'Day', lot:'Lot', tank:'Nursing tank', since:'Since', inQ:'In', deadSoFar:'Dead so far', now:'Now', today:'Dead today', note:'Note', save:'💾 Save', none:'No lot in nursing now', miss:'day(s) with no entry', notYet:'lot(s) not recorded today', allDone:'all recorded today', needInt:'⚠️ Dead must be a whole number', tooMany:'⚠️ More dead than there are', badDate:'⚠️ The day must be between nursing-in and today', notIn:'⚠️ The lot is not in nursing', saved:'✅ Deaths saved: ', empty:'Write today\'s dead (0 if none)', total:'Total', by:'By', hint:'Record every day, even 0 — missing days show ⚠️. Saving the same day again corrects it (kept in the history).'}; }
+function daHtND(l){ return daHtAll('hatch_ndead').filter(function(x){ return x.lot === l.id && !x.void; }).sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }); }
+function daHtNDSum(l, skipDate){ var n = 0; daHtND(l).forEach(function(x){ if(x.date !== skipDate) n += +x.dead || 0; }); return n; }
+function daHtNursing(){ return daHtLots().filter(function(l){ var St = daHtLotSt(l); return St.nurseIn && !St.nurseOut; }); }
+function daHtNDMiss(l, St){   // nursing days before today with no entry
+  St = St || daHtLotSt(l); if(!St.nurseIn) return 0; var have = {}, n = 0, end = St.nurseOut ? St.nurseOut.date : daToday();
+  daHtND(l).forEach(function(x){ have[x.date] = 1; });
+  for(var d = St.nurseIn.date; d < end; d = daAddDays(d, 1)){ if(!have[d]) n++; if(n > 400) break; }
+  return n; }
+function daHtNDCheck(l, date, dead){
+  var T = daHtNDW(), St = daHtLotSt(l);
+  if(!St.nurseIn || St.nurseOut || l.void) return T.notIn;
+  if(!/^\d{4}-\d\d-\d\d$/.test(String(date || '')) || date < St.nurseIn.date || date > daToday()) return T.badDate;
+  var v = String(dead === undefined || dead === null ? '' : dead).trim(); if(!/^\d+$/.test(v)) return T.needInt;
+  if(+v > (+St.nurseIn.q || 0) - daHtNDSum(l, date)) return T.tooMany;
+  return ''; }
+function daHtNDSave(l, date, dead, note){
+  var id = 'hn-' + l.id.replace(/^hl-/, '') + '-' + date, old = daHtAll('hatch_ndead').filter(function(x){ return x.id === id; })[0];
+  var ch = {dead:+dead, note:String(note || '').trim()};
+  if(old){ if(+old.dead !== ch.dead || (old.note || '') !== ch.note) updateTX(id, Object.assign(ch, daHtStamp(), {void:false})); }
+  else addTX(Object.assign({id:id, type:'hatch_ndead', unit:'', farm:daHtCfg().site, lot:l.id, code:l.code, tank:l.tank, place:(daHtLotSt(l).nurseIn || {}).place || '', date:date, status:'ok', _skipValidation:true}, ch, daHtStamp()));
+  _dataVer++; return id; }
+function daHtNDOpenBtn(){ if(!daHtNursing().length) return '';
+  return '<button id="ht-nd-open" onclick="window._ht.form=&quot;ndead&quot;;window._ht.nd=null;show(&quot;hatch&quot;,true)" style="margin-bottom:10px;padding:9px 16px;border-radius:10px;border:2px solid #b91c1c;background:#fef2f2;color:#7f1d1d;font:inherit;font-weight:800;cursor:pointer">' + daHtNDW().btn + '</button>'; }
+function daHtNDState(){ var s = daHtState(); if(!s.nd) s.nd = {date:daToday(), v:{}, n:{}, bad:{}}; return s.nd; }
+function daHtNDHtml(phone){
+  var T = daHtNDW(), st = daHtNDState(), d = st.date, L = daHtNursing(), can = daHtCanInput(), ar = daHtLang() === 'ar';
+  var h = '<div class="card" id="ht-nd"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px"><div class="card-title" style="margin:0">' + T.title + '</div>'
+    + (phone ? '' : '<button onclick="window._ht.form=null;show(&quot;hatch&quot;,true)" style="padding:8px 14px;border-radius:10px;border:2px solid var(--line);background:#fff;font:inherit;font-weight:800;cursor:pointer">' + (ar ? '→ رجوع' : '← Back') + '</button>') + '</div>'
+    + '<div style="font-size:12px;color:var(--muted);margin-bottom:10px">' + T.hint + '</div>'
+    + '<label style="display:flex;align-items:center;gap:8px;font-weight:800;margin-bottom:10px">' + T.date + ' <input id="ht-nd-date" type="date" data-nodirty="1" max="' + daToday() + '" value="' + daEsc(d) + '" onchange="var s=daHtNDState();s.date=this.value;s.v={};s.n={};s.bad={};show(currentView,true)" style="padding:8px;border:2px solid var(--line);border-radius:10px;font:inherit;font-size:16px"/></label>';
+  if(!L.length) return h + '<div style="color:var(--muted);text-align:center;padding:16px">' + T.none + '</div></div>';
+  var rows = L.map(function(l){ var St = daHtLotSt(l), ni = St.nurseIn, ex = daHtND(l).filter(function(x){ return x.date === d; })[0], miss = daHtNDMiss(l, St);
+    var v = st.v[l.id] !== undefined ? st.v[l.id] : ex ? String(ex.dead) : '', nt = st.n[l.id] !== undefined ? st.n[l.id] : ex ? ex.note || '' : '', bad = st.bad[l.id];
+    var so = daHtNDSum(l), nowQ = Math.max(0, (+ni.q || 0) - so), inp = 'padding:8px;border:2px solid ' + (bad ? '#dc2626' : 'var(--line)') + ';border-radius:10px;font:inherit;font-size:' + (phone ? '20px' : '15px');
+    if(phone) return '<div class="ht-nd-row" data-id="' + daEsc(l.id) + '" style="border:2px solid ' + (bad ? '#dc2626' : 'var(--line)') + ';border-radius:14px;padding:12px;margin-bottom:10px;background:' + (bad ? '#fef2f2' : '#fff') + '">'
+      + '<div style="display:flex;justify-content:space-between;gap:8px"><b dir="ltr" style="font-size:18px">' + daEsc(l.code) + '</b><span>🏠 ' + daEsc(ni.place || '') + '</span></div>'
+      + '<div style="font-size:14px;color:var(--muted);margin:4px 0 8px">' + T.inQ + ' ' + (+ni.q).toLocaleString('en-US') + ' · ' + T.deadSoFar + ' ' + so.toLocaleString('en-US') + ' · ' + T.now + ' <b>' + nowQ.toLocaleString('en-US') + '</b>' + (miss ? ' · <span style="color:#b45309;font-weight:800">⚠️ ' + miss + ' ' + T.miss + '</span>' : '') + '</div>'
+      + '<label style="display:block;font-weight:800">' + T.today + '<input class="ht-nd-dead" inputmode="numeric" data-id="' + daEsc(l.id) + '" value="' + daEsc(v) + '" placeholder="0" ' + (can ? '' : 'disabled ') + 'oninput="daHtNDState().v[this.dataset.id]=this.value" style="display:block;width:100%;margin-top:4px;min-height:56px;' + inp + '"/></label>'
+      + '<input class="ht-nd-note" data-id="' + daEsc(l.id) + '" value="' + daEsc(nt) + '" placeholder="' + T.note + '" ' + (can ? '' : 'disabled ') + 'oninput="daHtNDState().n[this.dataset.id]=this.value" style="display:block;width:100%;margin-top:8px;' + inp + ';font-size:15px"/>'
+      + (bad ? '<div style="color:#b91c1c;font-weight:800;margin-top:6px">' + daEsc(bad) + '</div>' : '') + '</div>';
+    return '<tr class="ht-nd-row" data-id="' + daEsc(l.id) + '" style="border-bottom:1px solid #f1f5f9;background:' + (bad ? '#fef2f2' : '') + '"><td style="padding:6px;font-weight:900;white-space:nowrap" dir="ltr">' + daEsc(l.code) + '</td><td style="text-align:center">' + daEsc(ni.place || '') + '</td>'
+      + '<td style="text-align:center;white-space:nowrap">' + daHtD(ni.date) + ' (' + daHtDays(ni.date, daToday()) + (ar ? ' يوم' : ' d') + ')</td><td style="text-align:center">' + (+ni.q).toLocaleString('en-US') + '</td><td style="text-align:center">' + so.toLocaleString('en-US') + '</td><td style="text-align:center;font-weight:800">' + nowQ.toLocaleString('en-US') + '</td>'
+      + '<td style="text-align:center;color:#b45309;font-weight:800">' + (miss ? '⚠️ ' + miss : '') + '</td>'
+      + '<td><input class="ht-nd-dead" inputmode="numeric" data-id="' + daEsc(l.id) + '" value="' + daEsc(v) + '" placeholder="0" ' + (can ? '' : 'disabled ') + 'oninput="daHtNDState().v[this.dataset.id]=this.value" style="width:90px;' + inp + '"/></td>'
+      + '<td><input class="ht-nd-note" data-id="' + daEsc(l.id) + '" value="' + daEsc(nt) + '" ' + (can ? '' : 'disabled ') + 'oninput="daHtNDState().n[this.dataset.id]=this.value" style="width:100%;min-width:120px;' + inp + '"/>' + (bad ? '<div style="color:#b91c1c;font-size:12px;font-weight:800">' + daEsc(bad) + '</div>' : '') + '</td></tr>'; }).join('');
+  h += phone ? rows : '<div style="overflow-x:auto"><table id="ht-nd-t" style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#f1f5f9">'
+    + [T.lot, T.tank, T.since, T.inQ, T.deadSoFar, T.now, '⚠️', T.today, T.note].map(function(t){ return '<th style="padding:7px 6px;white-space:nowrap">' + t + '</th>'; }).join('') + '</tr>' + rows + '</table></div>';
+  if(can) h += '<button id="ht-nd-save" onclick="daHtNDSaveAll()" style="margin-top:12px;width:100%;min-height:' + (phone ? '64px' : '48px') + ';border:0;border-radius:14px;background:var(--teal);color:#fff;font:inherit;font-size:' + (phone ? '22px' : '17px') + ';font-weight:900;cursor:pointer">' + T.save + '</button>';
+  return h + '</div>'; }
+function daHtNDSaveAll(){   // every filled row checked first: one wrong row → nothing saved, that row marked
+  if(!daHtCanInput()) return; var T = daHtNDW(), st = daHtNDState(), d = st.date, L = daHtNursing(), todo = [], bad = {};
+  document.querySelectorAll('#ht-nd .ht-nd-dead').forEach(function(x){ st.v[x.dataset.id] = x.value; });
+  document.querySelectorAll('#ht-nd .ht-nd-note').forEach(function(x){ st.n[x.dataset.id] = x.value; });
+  L.forEach(function(l){ var v = String(st.v[l.id] === undefined ? '' : st.v[l.id]).trim(); if(v === ''){ return; }
+    var e = daHtNDCheck(l, d, v); if(e) bad[l.id] = e; else todo.push([l, v, st.n[l.id] || '']); });
+  st.bad = bad;
+  if(Object.keys(bad).length){ toast(bad[Object.keys(bad)[0]]); show(currentView, true); return; }
+  if(!todo.length){ toast('⚠️ ' + T.empty); return; }
+  var n = 0; todo.forEach(function(x){ daHtNDSave(x[0], d, x[1], x[2]); n += +x[1]; });
+  st.v = {}; st.n = {}; toast(T.saved + n + ' (' + todo.length + ')'); show(currentView, true); }
+function daHtNDLotHtml(l, St){   // the lot page: its daily nursing deaths
+  St = St || daHtLotSt(l); if(!St.nurseIn) return ''; var T = daHtNDW(), D = daHtND(l), miss = daHtNDMiss(l, St), tot = daHtNDSum(l);
+  var h = '<div class="card" id="ht-nd-lot" style="margin-top:14px"><div class="card-title">' + T.title + ' · ' + T.total + ': <b>' + tot.toLocaleString('en-US') + '</b>' + (miss ? ' · <span style="color:#b45309">⚠️ ' + miss + ' ' + T.miss + '</span>' : '') + '</div>';
+  if(!D.length) return h + '<div style="color:var(--muted)">—</div></div>';
+  return h + '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px"><tr style="background:#f1f5f9">' + [T.date, T.today, T.note, T.by].map(function(t){ return '<th style="padding:6px 10px">' + t + '</th>'; }).join('') + '</tr>'
+    + D.map(function(x){ return '<tr class="ht-nd-day" data-d="' + x.date + '" style="border-bottom:1px solid #f1f5f9"><td style="padding:5px 10px;white-space:nowrap">' + daHtD(x.date) + '</td><td style="text-align:center;font-weight:800">' + (+x.dead) + '</td><td style="font-size:12px">' + daEsc(x.note || '') + (x.history && x.history.length ? ' ✏️' : '') + '</td><td style="font-size:12px">' + daEsc(x.byName || x.by || '') + '</td></tr>'; }).join('') + '</table></div></div>'; }
 function daHtNextLbl(k){ var W = daHtW(); return k === 'nurseIn' ? W.s_choose : W['s_' + k] || ''; }
 function daHtDT(t){ if(!t) return '—'; var d = String(t).slice(0, 10), h = String(t).slice(11, 16); return daHtD(d) + (h ? ' ' + h : ''); }
 function daHtDur(a, b){ if(!a || !b) return ''; var m = Math.round((new Date(b) - new Date(a)) / 6e4); if(isNaN(m)) return ''; var dd = Math.floor(m / 1440), hh = Math.floor((m % 1440) / 60), mm = m % 60;
@@ -249,6 +324,7 @@ function renderHatch(){
     + (daHtCanInput() ? '<button onclick="show(&quot;hatch-w&quot;)" style="padding:9px 16px;border-radius:10px;border:2px solid var(--line);background:#fff;font:inherit;font-weight:800;cursor:pointer">📱 ' + (ar ? 'شاشة العامل' : 'Worker screen') + '</button>' : '') + '</div>';
   if(s.tab === 'setup' && daHtCanManage()) return h + daHtSetupHtml();
   if(!daHtMate().length) return h + '<div class="card" style="text-align:center;padding:24px;color:var(--muted)">' + (ar ? 'مفيش تانكات تزاوج لسه — ضيفها من ⚙️ الإعداد' : 'No mating tanks yet — add them in ⚙️ Setup') + '</div>';
+  if(s.form === 'ndead') return h + daHtNDHtml(false);
   if(s.lot) return h + daHtLotHtml(s.lot);
   if(s.tab === 'lots') return h + daHtLotsHtml();
   if(s.tab === 'map') return h + daHtTimelineHtml() + daHtLotMapHtml();
@@ -382,7 +458,7 @@ function daHtLotsHtml(){
   var ar = isAr, s = daHtState(), W = daHtW(), all = s.lotAll, L = daHtLots(true).filter(function(l){ return all || (!l.void && daHtLotNext(l)); });
   var th = function(t){ return '<th style="padding:7px 6px;white-space:nowrap">' + t + '</th>'; };
   var h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div class="card-title" style="margin:0">' + (ar ? '🥚 الدفعات' : '🥚 Lots') + '</div>'
-    + '<label style="font-weight:700"><input type="checkbox" id="ht-lotall" ' + (all ? 'checked' : '') + ' onchange="window._ht.lotAll=this.checked;show(&quot;hatch&quot;,true)"/> ' + (ar ? 'كل الدفعات (مش الشغالة بس)' : 'All lots (not only open)') + '</label></div>';
+    + '<label style="font-weight:700"><input type="checkbox" id="ht-lotall" ' + (all ? 'checked' : '') + ' onchange="window._ht.lotAll=this.checked;show(&quot;hatch&quot;,true)"/> ' + (ar ? 'كل الدفعات (مش الشغالة بس)' : 'All lots (not only open)') + '</label></div>' + daHtNDOpenBtn();
   if(!L.length) return h + '<div style="color:var(--muted);text-align:center;padding:16px">' + W.noLots + '</div></div>';
   h += '<div style="overflow-x:auto"><table id="ht-lots" style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#f1f5f9">'
     + [ar ? 'الدفعة' : 'Lot', ar ? 'النوع' : 'Kind', ar ? 'اتجمعت' : 'Collected', ar ? 'الكمية' : 'Quantity', ar ? 'الجار' : 'Jar', ar ? 'الهابا' : 'Hapa', ar ? 'التحضين' : 'Nursing', ar ? 'راحت' : 'Moved to', ar ? 'دلوقتي' : 'Now', ar ? 'نافق' : 'Dead', ar ? 'المرحلة الجاية' : 'Next', ''].map(th).join('') + '</tr>';
@@ -425,7 +501,7 @@ function daHtLotHtml(id){
     h += '<tr class="ht-stg" data-stage="' + k + '" style="border-bottom:1px solid #f1f5f9;' + (x ? '' : 'color:var(--muted)') + '"><td style="padding:7px 6px;font-weight:800;white-space:nowrap">' + W['s_' + k] + '</td><td style="text-align:center;white-space:nowrap">' + (x ? daHtDT(x.at) : '—') + '</td><td style="text-align:center;white-space:nowrap" class="ht-dur">' + dur + '</td>'
       + '<td style="text-align:center;white-space:nowrap">' + (x ? daHtQ(x.q, x.qCnt) : '') + '</td><td style="text-align:center">' + (x && x.dead ? x.dead : '') + '</td><td style="font-size:12px">' + det.join(' · ') + (vd.length ? '<div style="text-decoration:line-through;color:var(--muted)">🚫 ' + vd.map(function(v){ return daHtDT(v.at) + ' ' + (+v.q || 0) + ' — ' + daEsc(v.voidReason || ''); }).join('<br>') + '</div>' : '') + '</td>'
       + '<td style="font-size:12px">' + (x ? daEsc(x.byName || '') : '') + '</td><td style="white-space:nowrap">' + (x && canFix ? btn('ht-sfix', '✏️', 'daHtFixOpen(&quot;' + daEsc(x.id) + '&quot;)') + ' ' + btn('ht-svoid', '🚫', 'daHtFixOpen(&quot;' + daEsc(x.id) + '&quot;,1)') : '') + '</td></tr>'; });
-  return h + '</table></div></div>';
+  return h + '</table></div></div>' + daHtNDLotHtml(l, St);
 }
 function daHtRoundForm(tank, r){
   var ar = isAr, f = daHtState().f, on = function(k){ return 'oninput="window._ht.f.' + k + '=this.value"'; }, rest = daHtRest().map(function(t){ return t.name; });
@@ -695,6 +771,7 @@ function renderHatchW(){
           + farms.map(function(fm){ return '<optgroup label="' + daEsc(fm) + '">' + D.filter(function(u){ return u.farm === fm; }).map(function(u){ return '<option value="' + daEsc(u.unit) + '"' + (f.unit === u.unit ? ' selected' : '') + '>' + daEsc(u.unit) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label>'
           + '<div style="display:flex;gap:10px;align-items:flex-end">' + num('htw-size', 'size', W.size, '') + '<div style="flex:1">' + choice('htw-sizeu', 'sizeU', [['g', 'g'], ['mm', 'mm']]) + '</div></div>' + txt('htw-code', 'code', W.code); }
       h += saveBtn('daHtWStage'); return h + '</div>'; } }
+  if(s.step === 'ndead') return h + '<div style="display:flex;justify-content:flex-end;margin-bottom:8px">' + back('tanks') + '</div>' + daHtNDHtml(true) + '</div>';
   if(s.tank && M.every(function(t){ return t.name !== s.tank; })) s.tank = null;
   if(!s.tank || !can || s.step === 'lot') s.step = 'tanks';
   if(s.step === 'tanks'){
@@ -702,7 +779,10 @@ function renderHatchW(){
       + M.map(function(t){ var o = daHtTank(t.name), x = DA_HT_ST[o.status] || DA_HT_ST.noplan, nx = o.next && o.next.plan ? o.next.plan : '';
         return '<button class="htw-tank" data-tank="' + daEsc(t.name) + '" ' + (can ? 'onclick="window._htw.tank=this.dataset.tank;window._htw.step=&quot;act&quot;;window._htw.f={};show(&quot;hatch-w&quot;,true)"' : '') + ' style="min-height:86px;border-radius:14px;border:2px solid ' + x[3] + ';background:' + x[2] + ';color:' + x[3] + ';font:inherit;cursor:pointer;padding:8px">'
           + '<div style="font-size:22px;font-weight:900;color:#0f172a">' + daEsc(t.name) + '</div><div style="font-size:12px;font-weight:800">' + (W['st_' + o.status] || '') + '</div><div style="font-size:12px" dir="ltr">' + (nx ? daHtD(nx) : '') + '</div></button>'; }).join('') + '</div>';
-    var open = daHtLots().filter(function(l){ return daHtLotNext(l); });
+    var open = daHtLots().filter(function(l){ return daHtLotNext(l); }), NL = daHtNursing();
+    if(NL.length && can){ var miss = NL.filter(function(l){ return !daHtND(l).some(function(x){ return x.date === daToday(); }); }).length;
+      h += '<button id="htw-ndead" onclick="window._htw.step=&quot;ndead&quot;;window._htw.f={};window._ht=window._ht||{};window._ht.nd=null;show(&quot;hatch-w&quot;,true)" style="' + big + 'margin-top:16px;border:3px solid #b91c1c;background:#fef2f2;color:#7f1d1d">' + daHtNDW().btn
+        + '<div style="font-size:14px;font-weight:700">' + (miss ? '⚠️ ' + miss + ' ' + daHtNDW().notYet : '✅ ' + daHtNDW().allDone) + '</div></button>'; }
     h += '<div style="font-weight:800;margin:18px 0 8px">' + W.lots + '</div><div id="htw-lots">' + (open.length ? open.map(function(l){ var n = daHtLotNow(l);
       return '<button class="htw-lot" data-id="' + daEsc(l.id) + '" ' + (can ? 'onclick="window._htw.step=&quot;lot&quot;;window._htw.lot=this.dataset.id;window._htw.f=daHtWStageInit(this.dataset.id);show(&quot;hatch-w&quot;,true)"' : '') + ' style="' + big + 'text-align:start;font-size:16px;border:2px solid var(--line);background:#fff;min-height:56px;padding:10px 14px">'
         + '<span dir="ltr" style="font-weight:900">' + daEsc(l.code) + '</span> · ' + (l.kind === 'eggs' ? '🥚' : '🐟') + ' ' + n.q.toLocaleString('en-US') + '<div style="color:var(--teal);font-size:18px">➡️ ' + daHtNextLbl(n.next) + '</div></button>'; }).join('') : '<div style="color:var(--muted)">' + W.noLots + '</div>') + '</div>';
@@ -767,7 +847,7 @@ function daHtFarmGo(f){   // after the farm picker changed: into the hatchery wh
 if(!window._daHtWrapped){
   window._daHtWrapped = true;
   VIEWS['hatch'] = renderHatch; VIEWS['hatch-w'] = renderHatchW;
-  DA_TYPE.hatch_round = '🐣 دورة أمهات'; DA_TYPE.hatch_collect = '🥚 جمعة مفرخ'; DA_TYPE.hatch_lot = '🥚 دفعة مفرخ'; DA_TYPE.hatch_stage = '🫙 مرحلة دفعة';
+  DA_TYPE.hatch_round = '🐣 دورة أمهات'; DA_TYPE.hatch_collect = '🥚 جمعة مفرخ'; DA_TYPE.hatch_lot = '🥚 دفعة مفرخ'; DA_TYPE.hatch_stage = '🫙 مرحلة دفعة'; DA_TYPE.hatch_ndead = '💀 نفوق تحضين';
   var _permsPreHt = getPermsList;
   getPermsList = function(){ var L = _permsPreHt.apply(this, arguments);
     [['hatch_view', '🐣', 'المفرخ: يشوف الخطة'], ['hatch_input', '🥚', 'المفرخ: يسجل الجمع والأمهات'], ['hatch_approve', '✔️', 'المفرخ: يخطط ويوافق على الجمع'], ['hatch_manage', '🛠️', 'المفرخ: الإعداد والتصحيح']].forEach(function(p){

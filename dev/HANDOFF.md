@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-27 A SITE-LIMITED USER SEES ONLY HIS SITE ON EVERY PAGE, 2026-12-09 HATCHERY OPENS FROM THE FARM PICKER, 2026-12-08 HATCHERY: WHAT EACH FEMALE CARRIED, COLLECTION SHEET (all tanks, one page), STOCK SEVERAL TANKS ON ONE PAGE, NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-28 TANKS PER USER (SECTIONS / SINGLE TANKS INSIDE A SITE) + HATCHERY: DAILY NURSING DEATHS, 2026-12-27 A SITE-LIMITED USER SEES ONLY HIS SITE ON EVERY PAGE, 2026-12-09 HATCHERY OPENS FROM THE FARM PICKER, 2026-12-08 HATCHERY: WHAT EACH FEMALE CARRIED, COLLECTION SHEET (all tanks, one page), STOCK SEVERAL TANKS ON ONE PAGE, NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -249,8 +249,15 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   hatchery page; show → daHtRoute(v) sends 'dashboard' to the hatchery while farmFilter is the hatchery site. Test P31.
   The ROOT copies the owner uploaded (hatchery.js, e2e_hatchery*.py, HANDOFF.md at the repo root, 2026-12-08) belong in
   dev/modules, dev/tests, dev — move them there.
-  Not yet: mortality DURING the 1–2 months of nursing is entered only at nursing-out (ask the owner if a daily / weekly
-  count is wanted there). NOTE for vars: update_functions.js only replaces functions — DA_HT_TKIND / DA_HT_STG / DA_HT_W2
+  DAILY NURSING DEATHS (owner 2026-12-28: "daily"): record hatch_ndead {lot, date, dead, note} — one per lot per day
+  (id hn-<lot>-<date>; the same day again = updateTX, history kept; 0 = "checked, none"). Only while the lot is in
+  nursing (nurseIn, no nurseOut), day from nursing-in to today, whole number, total ≤ what went in (daHtNDCheck).
+  They come off what went in: daHtLotPrev('nurseOut') and daHtLotNow (dead includes them). Sheet daHtNDHtml(phone):
+  worker home button #htw-ndead ("N lots not recorded today") → step 'ndead' (cards); office: #ht-nd-open on the lots
+  tab → s.form 'ndead' (table #ht-nd-t); date box #ht-nd-date (past days editable), rows .ht-nd-row, inputs
+  .ht-nd-dead/.ht-nd-note, ⚠️ days with no entry (daHtNDMiss); daHtNDSaveAll checks all rows first. Lot page card
+  #ht-nd-lot (.ht-nd-day rows + total). DA_TYPE.hatch_ndead. Tests e2e_hatchery2 P32–P38b.
+  NOTE for vars: update_functions.js only replaces functions — DA_HT_TKIND / DA_HT_STG / DA_HT_W2
   were copied into index.html by exact edits (check `module statement in index.html` before a push).
   "today" lists stages. Phase 3 next (move → fish entry on the destination tank, A4 trace, reverse search) — only when
   the owner asks.
@@ -731,6 +738,19 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   is saved as given. daMergeRows / daApplyFull / daRunImport / daRenameUnit run with the full list (daScopeOffRun,
   window._daScopeOff; for async ones the part before the first await). This hides data in the app only — the cloud
   still sends every site's rows to a limited phone (true isolation would need per-site row security in Supabase).
+  TANKS INSIDE A SITE (owner 2026-12-28, "why aren't FH1's / FH2's tanks there?"): user management gets a "🎯 التانكات"
+  box under "📍 المكان" (daTkBoxHTML, wrapped umPermsHTML): per site a folded <details> with each section ("كل سكشن N" =
+  perm 'sec:F1.S01', also covers tanks added later) and its tanks ('tank:F1.S01T02'); ticking ticks the site too
+  (daTkTick), a ticked section locks its tanks; readPerms is wrapped (daTkRead: the section, not its tanks, + farm:<site>).
+  The users list badge adds "· 🎯 N سكشن + N تانك". Scope: daScopeTanks() {F1:{sec,tank}}; daTankOk(unit, farm) — a
+  site with no section / tank ticked = all its tanks; a section record ("F1.S01" readings) shows when the section or one
+  of its tanks is allowed. Applied in getTX, _txLiveRows, allUnitNames and the RAW swap. Tank → section comes from the
+  tank lists only (daScopeSecMap: RAW + getFarmUnits + daSecFix) — NEVER from records (it ran inside getTX's filter →
+  recursion → the try/catch returned the full list). CACHES: memos keyed on _dataVer (daTxByUnit …) built while the
+  scope was off (before sign-in, during the cloud merge) kept the full data → daScopeSync() bumps _dataVer when the
+  user / role / session changes (setSession, clearSession, updateUserUI, show, getTX) and daScopeOffRun bumps it after
+  the full-list run. Wrapper vars end in "PreSdl" (an earlier "_showPreSc" clashed with another module's → infinite
+  show() loop). Test e2e_sitedata T1–T12.
 - SAMPLING SHEET + IN-APP CALENDAR (owner 2026-11-08; module `samp_sheet.js`, test `e2e_sampsheet`): VIEWS['tx-sampling']
   = one sheet per farm (tanks with fish on the day, grouped by section): last sample shown, avg g + fish weighed, change
   g / g-per-day while typing, yellow when < 97 % or > 2× last; same day edited in place (id sp-<unit>-<date>); ids
