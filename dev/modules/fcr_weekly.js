@@ -174,16 +174,24 @@ function daSaveFcrExp(){
   localStorage.setItem(DA_FCR_KEY, JSON.stringify(a)); toast('✅ اتحفظ FCR المتوقع'); show('fcr-stage', true);
 }
 
-// ── FCR alert: a section's last-28-day FCR well above expected (enough data only) ──
+// ── FCR alerts (last 28 days, enough data only), two separate questions (owner, 2026-12-30):
+//  1. "FCR أعلى من المتوقع": biological FCR (dead fish credited) well above the expected FCR → a feeding problem.
+//  2. "فاقد عالي": deaths + count shortages took a large share of the growth, i.e. economic FCR well above biological
+//     → a losses problem. Share = (biological gain − economic gain) ÷ biological gain; alert over 15 %, warn over 30 %.
+var DA_LOSS_ALERT = 0.15, DA_LOSS_WARN = 0.30;
 function daFcrAlerts(){
   var st = daFcrStages(), today = daToday(), secs = {}, out = [];
   daFcrFilter({farm:farmFilter, from:daAddDays(today, -28), to:today}).forEach(function(p){ (secs[p.section] = secs[p.section] || []).push(p); });
   Object.keys(secs).sort().forEach(function(k){
     var s = daFcrSum(secs[k], st);
-    var v = Math.max(s.fcr || 0, s.efcr || 0);   // economic FCR (feed per kg of fish still there) counts too: losses must not hide a bad FCR
-    if(s.n < 2 || s.feed < 100 || !(v > 0) || !s.exp || v <= s.exp * 1.25) return;
-    out.push({level:v > s.exp * 1.5 ? 'warn' : 'info', icon:'🎯', title:'FCR أعلى من المتوقع — ' + k, unit:'', section:k,
-      msg:k + ': FCR ' + (s.fcr != null ? s.fcr.toFixed(2) : '—') + (s.efcr != null ? ' (اقتصادي ' + s.efcr.toFixed(2) + ')' : '') + ' والمتوقع ' + s.exp.toFixed(2) + ' (آخر 4 أسابيع، ' + s.n + ' فترة) — راجع كميات العلف والعينات والنفوق وفرق العد', action:'fcr-stage'});
+    if(s.n < 2 || s.feed < 100) return;
+    if(s.fcr != null && s.exp && s.fcr > s.exp * 1.25)
+      out.push({level:s.fcr > s.exp * 1.5 ? 'warn' : 'info', icon:'🎯', title:'FCR أعلى من المتوقع — ' + k, unit:'', section:k,
+        msg:k + ': FCR ' + s.fcr.toFixed(2) + ' والمتوقع ' + s.exp.toFixed(2) + ' (آخر 4 أسابيع، ' + s.n + ' فترة) — راجع كميات العلف والعينات والنفوق', action:'fcr-stage'});
+    var share = s.gain > 0 ? (s.gain - s.gainE) / s.gain : 0;
+    if(share > DA_LOSS_ALERT)
+      out.push({level:share > DA_LOSS_WARN ? 'warn' : 'info', icon:'📉', title:'فاقد عالي — ' + k, unit:'', section:k,
+        msg:k + ': النفوق وفرق العد خدوا ' + Math.round(share * 100) + '% من النمو (FCR اقتصادي ' + (s.efcr != null ? s.efcr.toFixed(2) : '—') + ' والبيولوجي ' + (s.fcr != null ? s.fcr.toFixed(2) : '—') + '، آخر 4 أسابيع) — راجع النفوق وعدّ السمك', action:'fcr-stage'});
   });
   return out;
 }

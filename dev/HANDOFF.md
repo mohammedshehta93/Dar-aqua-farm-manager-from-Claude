@@ -985,7 +985,9 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   1. `daUnitPeriods` (fcr_weekly.js): an `adjustment` (count shortage saved with a harvest/transfer, or cycle close) is
      lost fish like a death — biological FCR credits it, economic FCR does not (it used to be counted as fish moved out, so
      economic FCR looked far better: 10,000 × 100 g, 600 kg feed, 2,000 short, sample 150 g → 1.33 before, 3.00 now).
-     `daFcrAlerts` fires on the higher of biological and economic FCR and shows both.
+     `daFcrAlerts` (owner's choice, 2026-12-30): two separate alerts. "FCR أعلى من المتوقع" stays on biological FCR vs
+     expected (feeding). New "فاقد عالي — <section>" (📉): deaths + count shortages took > `DA_LOSS_ALERT` (15 %) of the
+     growth, share = (gain − gainE) ÷ gain, warn over `DA_LOSS_WARN` (30 %) (losses). Tests: e2e_fcr F9, review_fixes_test.
   2. `renderFeedCostCalc` / `renderBatchComparison` (new module fcr_pages.js, replaces the old core versions): FCR, feed
      and cost/kg from the same periods (`daPagePeriods` → `daAllPeriods`, untrusted periods dropped); economic FCR;
      totals Σfeed ÷ Σgain (was an average of tank FCRs). Before: all feed ever ÷ (biomass now − first stocking), moved or

@@ -53,5 +53,26 @@ async function runQ(midAction){
   // ---- 4. sample feed window: >, not >=
   ok(/t\.date > L\.date && t\.date <= date/.test(idx) && !/t\.date >= L\.date && t\.date <= date/.test(idx),'sample window');
   ok(idx.includes("t.date>ls.date&&t.date<=date")&&!idx.includes("t.date>=ls.date&&t.date<=date"),'legacy window');
+  // ---- 5. two separate FCR alerts: feeding (biological vs expected) and losses (share of growth lost)
+  const c5={Math,Object,console}; vm.createContext(c5);
+  vm.runInContext(`var farmFilter='all'; var PS=[]; function daToday(){return '2027-02-01';} function daAddDays(d,n){return d;}
+  function daFcrStages(){return [{exp:1.5}];} function daPeriodIssue(){return null;} function daFcrFilter(){return PS;}
+  ${grab('daFcrSafe')}
+  ${grab('daFcrSum')}
+  var DA_LOSS_ALERT = 0.15, DA_LOSS_WARN = 0.30;
+  ${grab('daFcrAlerts')}`, c5);
+  const P=(feed,gain,gainE)=>({section:'S1',unit:'T',stage:0,feed,gain,gainE});
+  // the case from the laptop run: biological 1.75, economic 1.97, expected 1.51 -> no alert of either kind
+  c5.PS=[P(87.5,50,44.4),P(87.5,50,44.4)];
+  let al=c5.daFcrAlerts();
+  ok(al.length===0,'1.75/1.97 vs 1.5: no alert '+JSON.stringify(al));
+  // big losses, normal feeding: only the losses alert
+  c5.PS=[P(150,100,60),P(150,100,60)];
+  al=c5.daFcrAlerts();
+  ok(al.length===1&&al[0].title.startsWith('فاقد عالي')&&al[0].level==='warn'&&al[0].msg.includes('40%'),'losses only '+JSON.stringify(al));
+  // poor feeding, small losses: only the FCR alert
+  c5.PS=[P(250,100,95),P(250,100,95)];
+  al=c5.daFcrAlerts();
+  ok(al.length===1&&al[0].title.startsWith('FCR أعلى من المتوقع'),'feeding only '+JSON.stringify(al));
   console.log(pass+'/'+(pass+fail)+' passed');
 })();
