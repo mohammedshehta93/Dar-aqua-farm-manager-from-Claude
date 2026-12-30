@@ -38,6 +38,17 @@ function daSpCheck(el){   // change since the last sample, while typing
   c.innerHTML = '<span style="color:' + (odd ? 'var(--amber)' : 'var(--green)') + ';font-weight:700">' + (d >= 0 ? '+' : '') + Math.round(d) + ' g</span><br><span style="color:var(--muted)">' + (d / days).toFixed(1) + ' g/d</span>';
   if(odd) el.classList.add('ocr-low');
 }
+// The period that this sample closes, from the same engine as the FCR page (fish that died, were moved or harvested
+// between the two samples are counted at their weight). The record keeps the biological FCR, as before (dead fish's growth credited).
+function daSpPeriod(u, date, avg){
+  if(typeof daUnitPeriods !== 'function') return null;
+  try{
+    var list = (daTxByUnit()[u] || []).filter(function(t){ return !t.deleted && !(t.type === 'sampling' && t.date === date && !t.link); });
+    list = list.concat([{id:'sp-tmp', type:'sampling', date:date, unit:u, avgWt:avg}]);
+    var ps = daUnitPeriods(u, list).filter(function(p){ return p.to === date; });
+    return ps.length ? ps[ps.length - 1] : null;
+  }catch(e){ return null; }
+}
 function daSpSave(){
   var st = window._sp, date = st.date, n = 0, upd = 0, bad = [], odd = [];
   var rows = Array.prototype.slice.call(document.querySelectorAll('.sp-t tbody tr[data-u]'));
@@ -50,8 +61,10 @@ function daSpSave(){
     if(!w){ return; } var avg = parseFloat(w.replace(',', '.')), N = parseInt((document.getElementById('sp-n-' + u) || {}).value) || 0, s = daStateEnd(u, date), L = daSpLast(u, date);
     var rec = {avgWt:avg, sampleN:N, biomass:(s.fish || 0) * avg / 1000, sgr:0, fcr:0, daysSinceLast:0, feedSinceLast:0};
     if(L){ rec.daysSinceLast = Math.max(1, daDaysBetween(L.date, date)); rec.sgr = computeSGR(L.avgWt, avg, rec.daysSinceLast);
-      rec.feedSinceLast = (daTxByUnit()[u] || []).filter(function(t){ return t.type === 'feeding' && !t.deleted && t.date >= L.date && t.date <= date; }).reduce(function(a, t){ return a + (parseFloat(t.kg) || 0); }, 0);
-      var wg = (avg - L.avgWt) / 1000 * (s.fish || 0), f1 = daFcrSafe(rec.feedSinceLast, wg, (s.fish || 0) * L.avgWt / 1000); if(f1 !== null) rec.fcr = f1; }
+      // feed of the days after the last sample up to this one (the last sample's own day belongs to the period before it)
+      rec.feedSinceLast = (daTxByUnit()[u] || []).filter(function(t){ return t.type === 'feeding' && !t.deleted && t.date > L.date && t.date <= date; }).reduce(function(a, t){ return a + (parseFloat(t.kg) || 0); }, 0);
+      var wg = (avg - L.avgWt) / 1000 * (s.fish || 0), f1 = daFcrSafe(rec.feedSinceLast, wg, (s.fish || 0) * L.avgWt / 1000); if(f1 !== null) rec.fcr = f1;
+      var P = daSpPeriod(u, date, avg); if(P && P.from === L.date){ rec.feedSinceLast = P.feed; rec.fcr = P.fcr || 0; } }
     if(cur){ if(+cur.avgWt !== avg || (+cur.sampleN || 0) !== N){ updateTX(cur.id, rec); upd++; } }
     else { addTX(Object.assign({id:'sp-' + u + '-' + date, type:'sampling', date:date, unit:u, source:'sheet', _skipValidation:true}, rec)); n++; } });
   var wn = typeof daWfSaveAll === 'function' ? daWfSaveAll(st) : 0;   // the welfare check of the same tanks (welfare.js)

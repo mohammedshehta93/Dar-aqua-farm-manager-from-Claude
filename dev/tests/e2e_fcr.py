@@ -53,6 +53,10 @@ with sync_playwright() as p:
     check('F8 section FCR alert when well above expected', len(al) == 1 and 'F1.S02' in al[0]['msg'], al)
     pg.evaluate("localStorage.removeItem(DA_FCR_KEY); _dataVer++")
     check('F8 no FCR alert at default expectations', not [x for x in pg.evaluate("generateAlerts()") if x.get('title', '').startswith('FCR أعلى')])
+    lo = [x for x in pg.evaluate("generateAlerts()") if x.get('title', '').startswith('فاقد عالي')]
+    check('F9 losses alert is its own alert and stays quiet when losses are small', not lo, lo)
+    share = pg.evaluate("() => { const s=daFcrSum(daFcrFilter({farm:'F1'}), daFcrStages()); return (s.gain - s.gainE) / s.gain; }")
+    check('F9 loss share = (biological − economic gain) ÷ biological gain, under the 15 % limit here', 0 <= share < 0.15, share)
 
     # weekly report
     pg.evaluate("localStorage.removeItem('daracqua_wr_seen'); show('dashboard')"); pg.wait_for_timeout(400)

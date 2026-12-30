@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-30 FISH WELFARE CHECK IN THE SAMPLES SHEET (branch feat/tilapia-welfare-check, NOT merged — owner to approve), 2026-12-28 TANKS PER USER (SECTIONS / SINGLE TANKS INSIDE A SITE) + HATCHERY: DAILY NURSING DEATHS, 2026-12-27 A SITE-LIMITED USER SEES ONLY HIS SITE ON EVERY PAGE, 2026-12-09 HATCHERY OPENS FROM THE FARM PICKER, 2026-12-08 HATCHERY: WHAT EACH FEMALE CARRIED, COLLECTION SHEET (all tanks, one page), STOCK SEVERAL TANKS ON ONE PAGE, NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-30 FISH WELFARE CHECK IN THE SAMPLES SHEET (branch feat/tilapia-welfare-check, NOT merged — owner to approve), 2026-12-30 REVIEW FIXES: FCR + RATION + QUEUE, 2026-12-28 TANKS PER USER (SECTIONS / SINGLE TANKS INSIDE A SITE) + HATCHERY: DAILY NURSING DEATHS, 2026-12-27 A SITE-LIMITED USER SEES ONLY HIS SITE ON EVERY PAGE, 2026-12-09 HATCHERY OPENS FROM THE FARM PICKER, 2026-12-08 HATCHERY: WHAT EACH FEMALE CARRIED, COLLECTION SHEET (all tanks, one page), STOCK SEVERAL TANKS ON ONE PAGE, NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -999,6 +999,29 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   "missing"). Backups: postponed by owner. Photo reading postponed until the on-screen sheets are used 1–2 weeks.
 - Error logging: `daLogError` → `client_errors`; platform page shows grouped errors. Dates are local (`daToday`, `daYmd`).
 - Navigation: top tabs `DA_NAV` (8 groups, permission-aware via `canAccessView`); old sidebar kept hidden in DOM (tests use it).
+
+- **REVIEW FIXES: FCR + RATION + QUEUE** (2026-12-30, from a review of the owner's tools; branch `fix/fcr-feed-sync-review`):
+  1. `daUnitPeriods` (fcr_weekly.js): an `adjustment` (count shortage saved with a harvest/transfer, or cycle close) is
+     lost fish like a death — biological FCR credits it, economic FCR does not (it used to be counted as fish moved out, so
+     economic FCR looked far better: 10,000 × 100 g, 600 kg feed, 2,000 short, sample 150 g → 1.33 before, 3.00 now).
+     `daFcrAlerts` (owner's choice, 2026-12-30): two separate alerts. "FCR أعلى من المتوقع" stays on biological FCR vs
+     expected (feeding). New "فاقد عالي — <section>" (📉): deaths + count shortages took > `DA_LOSS_ALERT` (15 %) of the
+     growth, share = (gain − gainE) ÷ gain, warn over `DA_LOSS_WARN` (30 %) (losses). Tests: e2e_fcr F9, review_fixes_test.
+  2. `renderFeedCostCalc` / `renderBatchComparison` (new module fcr_pages.js, replaces the old core versions): FCR, feed
+     and cost/kg from the same periods (`daPagePeriods` → `daAllPeriods`, untrusted periods dropped); economic FCR;
+     totals Σfeed ÷ Σgain (was an average of tank FCRs). Before: all feed ever ÷ (biomass now − first stocking), moved or
+     harvested fish never credited (example: 1.5 shown as 3.0).
+  3. Sample FCR (`daSpSave`, legacy `sampSaveAll`): feed window is (last sample day, this day] — the last sample's own
+     day was counted in two periods. `daSpPeriod` takes feed + biological FCR from `daUnitPeriods` (deaths/moves between
+     samples counted) when its period starts at the last sample.
+  4. Daily ration (feed_daily.js): `daFsRation` returns `fish` at the ration's day (pins now store it; older pins and
+     orders use `daStateEnd`). "✅ Full" does not fill a tank whose fish count moved > 10 % since (`daFdMoved`); the toast
+     lists them (`DA_FD_T.*.moved`) so the supervisor pins a new ration.
+  5. `syncOfflineQueue`: re-reads the queue after the uploads — items queued meanwhile are kept; if the queue was cleared
+     (data reset) the failed items are not written back.
+  6. `dev/ai-worker.js`: also requires `rpc/my_farm` (active member of an active farm) or `am_platform_admin`, plus a
+     best-effort per-user limit (40 / 10 min per Worker instance). Needs a redeploy of `farm-ai-2` to take effect.
+  Tests: `node dev/tests/review_fixes_test.js` (no browser; NODE_PATH not needed).
 
 ## SQL (in `dev/sql`, all idempotent) — ✅ all four have been run on the live database (confirmed by the owner)
 `multi_farm_setup.sql` (tenancy + RLS + platform RPCs) · `delete_user.sql` · `error_logging.sql` · `sync_timestamps.sql` (synced_at + trigger).
