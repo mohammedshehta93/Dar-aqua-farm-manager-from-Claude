@@ -183,15 +183,19 @@ function daWfRowAfter(unit, date){ if(!daWfCan()) return ''; var s = daWfGet(uni
   return '<tr class="wf-row" data-wf="' + daEsc(unit) + '"' + (s.open ? '' : ' style="display:none"') + '><td colspan="6" style="padding:0">' + (s.open ? daWfPanel(unit, date) : '') + '</td></tr>'; }
 function daWfFishSvg(f){
   var z = function(k){ var o = DA_WF_ORG.filter(function(x){ return x[0] === k; })[0], s = f ? +f[k] || 1 : 1; return s >= o[2] ? 'wf-s3' : s >= 2 ? 'wf-s2' : 'wf-s1'; };
-  var g = function(k, shape, lx, ly, lbl){ return '<g class="wf-z ' + z(k) + '" data-z="' + k + '" onclick="daWfTap(this)" style="cursor:pointer">' + shape + '<text x="' + lx + '" y="' + ly + '" font-size="10" text-anchor="middle" style="pointer-events:none">' + lbl + '</text></g>'; };
+  // a zone = its shape(s) + an invisible wider edge on the thin ones + its label; the label is tappable too. Order = layers:
+  // the big skin first, so every smaller zone drawn on top of it takes its own taps (gills, gill cover, spine, eye, jaw).
+  var g = function(k, shape, lx, ly, lbl, hit){ return '<g class="wf-z ' + z(k) + '" data-z="' + k + '" onclick="daWfTap(this)" style="cursor:pointer">' + shape
+    + (hit ? hit.replace(/<path /g, '<path class="wf-hit" ') : '') + '<text x="' + lx + '" y="' + ly + '" font-size="10" text-anchor="middle">' + lbl + '</text></g>'; };
+  var GI = 'M92 50 Q116 80 92 110 L112 110 Q136 80 112 50 Z', OP = 'M118 44 Q146 80 118 116 L136 116 Q164 80 136 44 Z', JW = 'M26 72 Q34 64 54 68 L54 92 Q34 96 26 88 Z';
   return '<svg viewBox="0 0 340 160" width="100%" style="max-width:440px;display:block;margin:4px auto;touch-action:manipulation" dir="ltr">'
-    + g('fins', '<path d="M120 46 Q170 6 238 47 Z"/><path d="M284 80 L332 40 L320 80 L332 120 Z"/><path d="M150 117 L168 152 L196 115 Z"/>', 178, 36, 'زعانف')
     + g('skin', '<ellipse cx="165" cy="80" rx="125" ry="42"/>', 222, 108, 'جلد')
-    + g('spine', '<rect x="150" y="74" width="122" height="12" rx="6"/>', 212, 68, 'عمود فقري')
-    + g('oper', '<path d="M114 44 Q142 80 114 116 L128 116 Q156 80 128 44 Z"/>', 118, 154, 'غطاء خيشومي')
-    + g('gills', '<path d="M96 52 Q118 80 96 108 L110 108 Q132 80 110 52 Z"/>', 96, 136, 'خياشيم')
-    + g('jaw', '<path d="M26 72 Q34 64 54 68 L54 92 Q34 96 26 88 Z"/>', 30, 112, 'فك/فم')
-    + g('eye', '<circle cx="78" cy="68" r="10"/>', 78, 50, 'عين')
+    + g('fins', '<path d="M120 46 Q170 6 238 47 Z"/><path d="M284 80 L332 40 L320 80 L332 120 Z"/><path d="M150 117 L168 152 L196 115 Z"/>', 178, 36, 'زعانف')
+    + g('spine', '<rect x="162" y="74" width="110" height="12" rx="6"/>', 216, 68, 'عمود فقري')
+    + g('oper', '<path d="' + OP + '"/>', 120, 154, 'غطاء خيشومي', '<path d="' + OP + '"/>')
+    + g('gills', '<path d="' + GI + '"/>', 92, 136, 'خياشيم', '<path d="' + GI + '"/>')
+    + g('jaw', '<path d="' + JW + '"/>', 30, 112, 'فك/فم', '<path d="' + JW + '"/>')
+    + g('eye', '<circle cx="78" cy="68" r="10"/><circle class="wf-hit" cx="78" cy="68" r="10"/>', 78, 50, 'عين')
     + '</svg>';
 }
 function daWfPanel(unit, date){
@@ -361,6 +365,7 @@ if(!window._daWfWrapped){
   daWfI18n();
   var css = document.createElement('style'); css.textContent = '.wf-z path,.wf-z ellipse,.wf-z circle,.wf-z rect{stroke:#334155;stroke-width:1.5}.wf-s1 path,.wf-s1 ellipse,.wf-s1 circle,.wf-s1 rect{fill:#e2e8f0}'
     + '.wf-z[data-z="gills"].wf-s1 path{fill:#fca5a5}.wf-z[data-z="eye"].wf-s1 circle{fill:#1e293b}.wf-s2 path,.wf-s2 ellipse,.wf-s2 circle,.wf-s2 rect{fill:#f59e0b}.wf-s3 path,.wf-s3 ellipse,.wf-s3 circle,.wf-s3 rect{fill:#dc2626}'
-    + '.wf-z text{fill:#0f172a;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px}';
+    + '.wf-z text{fill:#0f172a;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px}'
+    + '.wf-z .wf-hit{fill:none!important;stroke:transparent!important;stroke-width:10px!important;pointer-events:stroke}';
   (document.head || document.documentElement).appendChild(css);
 }

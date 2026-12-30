@@ -97,6 +97,8 @@ function farmData(c, o = {}) {
   const L = ok.getPermsList().map(p => p.id);
   check('W23 the permission "welfare_check" sits right after samples in the users\' permission list', L.join() === 'input_feeding,input_sampling,welfare_check,input_wq', L);
   check('W24 page registered, in the reports menu, access via the permission', typeof ok.VIEWS.welfare === 'function' && ok.DA_NAV[0].items.some(i => i[0] === 'welfare') && ok.canAccessView('welfare') && !w.canAccessView('welfare'));
+  const svg = ok.daWfFishSvg(null), at = z => svg.indexOf('data-z="' + z + '"');
+  check('W25b skin is the bottom layer: every smaller part is drawn on top of it and has a wider tap edge', ['fins', 'spine', 'oper', 'gills', 'jaw', 'eye'].every(z => at(z) > at('skin')) && ['oper', 'gills', 'jaw', 'eye'].every(z => svg.slice(at(z), svg.indexOf('</g>', at(z))).includes('wf-hit')));
   check('W25 the panel draws the fish with every spot tappable', ['eye', 'skin', 'fins', 'gills', 'oper', 'jaw', 'spine'].every(z => ok.daWfFishSvg(null).includes('data-z="' + z + '"')) && /طفيليات/.test(ok.daWfPanel(U, D))); }
 // 7 — report + alerts page
 { const c = sandbox(); farmData(c, { tan: 3, ph: 8.2 }); c.TX.push({ id: 'wf-old', type: 'welfare', unit: U, date: '2027-01-06', fish: [{}, {}, {}, {}, {}], app: 1 });

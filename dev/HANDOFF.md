@@ -770,6 +770,9 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   (DA_WF_CAUSE). Page `welfare` (reports menu; welfare_check or view_reports): latest check per tank, 4 categories,
   weakest point, trend sparkline, tank detail, A4 print (daWfPrint). generateAlerts gets each tank's latest check ≤14 days.
   Worker strings added to DA_EN / DA_UR at load (daWfI18n resets the translation caches).
+  Fish drawing (owner's laptop run 2026-12-30: the gills could not be tapped — the test clicked the zone's box centre,
+  which fell on the skin): skin is the bottom layer, smaller parts on top, thin ones (gills, gill cover, jaw, eye) get an
+  invisible 10 px tap edge (.wf-hit), labels are tappable. e2e_welfare H4b taps a point inside every part. Own port 8960.
 - SAMPLING SHEET + IN-APP CALENDAR (owner 2026-11-08; module `samp_sheet.js`, test `e2e_sampsheet`): VIEWS['tx-sampling']
   = one sheet per farm (tanks with fish on the day, grouped by section): last sample shown, avg g + fish weighed, change
   g / g-per-day while typing, yellow when < 97 % or > 2× last; same day edited in place (id sp-<unit>-<date>); ids

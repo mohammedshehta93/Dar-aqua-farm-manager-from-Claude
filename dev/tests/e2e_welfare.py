@@ -1,8 +1,14 @@
 # Fish welfare / health check inside the weekly samples sheet: only users given "welfare_check" see it; taps on a fish
 # drawing, appetite, save with the sheet → one 'welfare' record; report page + print; English layer for workers.
-import os, re; os.environ['E2E_PORT'] = '8851'
+import os, re; os.environ['E2E_PORT'] = '8960'   # own port (8851 is e2e_sitedata's)
 from harness import *
 AR = re.compile(r'[\u0600-\u06FF]+')
+# a point inside each zone of the fish drawing (SVG units), and the zone a finger there must hit
+ZONES = {'eye': (78, 68), 'jaw': (36, 80), 'gills': (112, 80), 'oper': (144, 80), 'spine': (220, 80), 'skin': (230, 104), 'fins': (312, 80), 'fins2': (180, 32), 'fins3': (172, 132)}
+def zone_xy(pg, U, x, y): return pg.evaluate(f"""(() => {{ const s=document.querySelector('.wf-panel[data-u="{U}"] svg'); s.scrollIntoView({{block:'center'}});
+    const p=s.createSVGPoint(); p.x={x}; p.y={y}; const q=p.matrixTransform(s.getScreenCTM()); return [q.x, q.y]; }})()""")
+def zone_at(pg, xy): return pg.evaluate("([x,y]) => { const e=document.elementFromPoint(x,y); const g=e&&e.closest('[data-z]'); return g?g.dataset.z:null; }", xy)
+def tap_zone(pg, U, z): xy = zone_xy(pg, U, *ZONES[z]); pg.mouse.click(*xy); pg.wait_for_timeout(100)
 def arabic_in(pg, sel): return AR.findall(pg.evaluate("(s => { const e=document.querySelector(s); if(!e) return ''; let t=''; const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT); let n; while((n=w.nextNode())) t+=' '+n.nodeValue; return t; })", sel))
 with sync_playwright() as p:
     BROWSER = p.chromium.launch(); harness_browser[0] = BROWSER
@@ -26,7 +32,9 @@ with sync_playwright() as p:
     check('H4 tapping it opens the fish drawing under the tank (5 fish, every spot, parasites, appetite)', pg.evaluate(f"!!document.querySelector('.wf-panel[data-u=\"{U}\"] svg [data-z=\"gills\"]')") and pg.evaluate("document.querySelectorAll('.wf-fish').length") == 5 and pg.evaluate("document.querySelectorAll('.wf-app').length") == 3)
     pg.click(f'.wf-allok[data-u="{U}"]'); pg.wait_for_timeout(100)
     pg.click(f'.wf-fish[data-u="{U}"][data-i="2"]'); pg.wait_for_timeout(100)
-    pg.click(f'.wf-panel[data-u="{U}"] [data-z="gills"]'); pg.wait_for_timeout(80); pg.click(f'.wf-panel[data-u="{U}"] [data-z="gills"]'); pg.wait_for_timeout(80)
+    hits = {z: zone_at(pg, zone_xy(pg, U, *ZONES[z])) for z in ZONES}
+    check('H4b on a phone a finger on each part of the fish hits that part (gills, gill cover, eye, jaw, spine, skin, fins)', all(hits[z] == z.rstrip('23') for z in hits), hits)
+    tap_zone(pg, U, 'gills'); tap_zone(pg, U, 'gills')
     check('H5 two taps on the gills = severe (red)', pg.evaluate(f"document.querySelector('.wf-panel[data-u=\"{U}\"] [data-z=\"gills\"]').classList.contains('wf-s3')"))
     pg.click(f'.wf-app[data-u="{U}"][data-v="3"]'); pg.wait_for_timeout(80)
     check('H6 the row button shows 1 fish with a finding', '⚠️ 1' in pg.inner_text(f'.wf-btn[data-u="{U}"]'))
