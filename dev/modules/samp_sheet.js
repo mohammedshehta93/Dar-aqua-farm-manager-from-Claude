@@ -22,11 +22,11 @@ function renderSampSheet(){
     + '<div class="field" style="margin:0"><label>المزرعة</label><select id="sp-farm" style="' + inp + '" onchange="window._sp.farm=this.value;show(&quot;tx-sampling&quot;,true)">' + farms.map(function(f){ return '<option' + (f === st.farm ? ' selected' : '') + '>' + daEsc(f) + '</option>'; }).join('') + '</select></div></div>';
   if(!units.length) return h + '<div class="card" style="text-align:center;padding:30px;color:var(--muted)">مفيش تانكات فيها سمك في اليوم ده.</div>';
   Object.keys(bySec).sort(function(a, b){ return a - b; }).forEach(function(s){
-    h += '<div class="card" style="margin-bottom:12px;padding:10px"><div class="card-title">سكشن ' + s + '</div><div style="overflow-x:auto" dir="ltr"><table class="fs-t sp-t" dir="ltr"><thead><tr><th class="fs-tank">Tank</th><th>Last</th><th>Avg wt (g)</th><th>Fish weighed</th><th>Change</th></tr></thead><tbody>';
+    h += '<div class="card" style="margin-bottom:12px;padding:10px"><div class="card-title">سكشن ' + s + '</div><div style="overflow-x:auto" dir="ltr"><table class="fs-t sp-t" dir="ltr"><thead><tr><th class="fs-tank">Tank</th><th>Last</th><th>Avg wt (g)</th><th>Fish weighed</th><th>Change</th>' + (typeof daWfTh === 'function' ? daWfTh() : '') + '</tr></thead><tbody>';
     bySec[s].forEach(function(u){ var L = daSpLast(u, st.date), cur = daSpOn(u, st.date);
       h += '<tr data-u="' + daEsc(u) + '"><td class="fs-tank">' + daEsc(daTankNo(u).label) + '</td><td style="font-size:11px;color:var(--muted);white-space:nowrap;text-align:center">' + (L ? Math.round(L.avgWt) + ' g<br>' + L.date.slice(5) : '—') + '</td>'
         + '<td><input id="sp-wt-' + daEsc(u) + '" inputmode="decimal" value="' + (cur ? cur.avgWt : '') + '" style="' + cin + '" oninput="daSpCheck(this)" data-last="' + (L ? L.avgWt : '') + '" data-lastd="' + (L ? L.date : '') + '"/></td>'
-        + '<td><input id="sp-n-' + daEsc(u) + '" inputmode="numeric" value="' + (cur && cur.sampleN ? cur.sampleN : '') + '" style="' + cin + ';width:70px"/></td><td class="sp-chg" style="font-size:12px;text-align:center;white-space:nowrap"></td></tr>'; });
+        + '<td><input id="sp-n-' + daEsc(u) + '" inputmode="numeric" value="' + (cur && cur.sampleN ? cur.sampleN : '') + '" style="' + cin + ';width:70px"/></td><td class="sp-chg" style="font-size:12px;text-align:center;white-space:nowrap"></td>' + (typeof daWfCell === 'function' ? daWfCell(u, st.date) : '') + '</tr>' + (typeof daWfRowAfter === 'function' ? daWfRowAfter(u, st.date) : ''); });
     h += '</tbody></table></div></div>'; });
   return h + '<div style="font-size:11px;color:var(--muted);margin:0 4px 12px">سيب التانك فاضي لو متوزنش. الأصفر = الوزن نازل عن اللي فات أو أكتر من الضعف — اتأكد منه.</div>';
 }
@@ -40,7 +40,7 @@ function daSpCheck(el){   // change since the last sample, while typing
 }
 function daSpSave(){
   var st = window._sp, date = st.date, n = 0, upd = 0, bad = [], odd = [];
-  var rows = Array.prototype.slice.call(document.querySelectorAll('.sp-t tbody tr'));
+  var rows = Array.prototype.slice.call(document.querySelectorAll('.sp-t tbody tr[data-u]'));
   rows.forEach(function(tr){ var u = tr.dataset.u, w = String((document.getElementById('sp-wt-' + u) || {}).value || '').trim(); if(!w) return; var v = parseFloat(w.replace(',', '.'));
     if(!(v > 0 && v < 5000)) bad.push(daTankNo(u).label); else { var L = daSpLast(u, date); if(L && (v < L.avgWt * 0.97 || v > L.avgWt * 2)) odd.push(daTankNo(u).label); } });
   if(bad.length){ toast('⚠️ أوزان مش منطقية: ' + bad.join('، ')); return; }
@@ -54,7 +54,8 @@ function daSpSave(){
       var wg = (avg - L.avgWt) / 1000 * (s.fish || 0), f1 = daFcrSafe(rec.feedSinceLast, wg, (s.fish || 0) * L.avgWt / 1000); if(f1 !== null) rec.fcr = f1; }
     if(cur){ if(+cur.avgWt !== avg || (+cur.sampleN || 0) !== N){ updateTX(cur.id, rec); upd++; } }
     else { addTX(Object.assign({id:'sp-' + u + '-' + date, type:'sampling', date:date, unit:u, source:'sheet', _skipValidation:true}, rec)); n++; } });
+  var wn = typeof daWfSaveAll === 'function' ? daWfSaveAll(st) : 0;   // the welfare check of the same tanks (welfare.js)
   if(window._daActiveTab) window._daActiveTab.dirty = false;
-  toast(n + upd ? '✅ اتحفظت عينات ' + (n + upd) + ' تانك' : 'مفيش تغيير'); show('tx-sampling', true);
+  toast(n + upd ? '✅ اتحفظت عينات ' + (n + upd) + ' تانك' + (wn ? ' · 🩺 ' + wn : '') : wn ? '✅ اتحفظ فحص الصحة لـ ' + wn + ' تانك' : 'مفيش تغيير'); show('tx-sampling', true);
 }
 if(!window._daSpWrapped){ window._daSpWrapped = true; VIEWS['tx-sampling'] = renderSampSheet; }

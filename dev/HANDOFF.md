@@ -7,7 +7,7 @@ a platform owner creates farms + licences; each farm's data is isolated by Supab
 
 ## Latest first (index — the detailed entries below are NOT in strict date order)
 Search the capitalised name in "Key concepts". Newest at the top:
-2026-12-28 TANKS PER USER (SECTIONS / SINGLE TANKS INSIDE A SITE) + HATCHERY: DAILY NURSING DEATHS, 2026-12-27 A SITE-LIMITED USER SEES ONLY HIS SITE ON EVERY PAGE, 2026-12-09 HATCHERY OPENS FROM THE FARM PICKER, 2026-12-08 HATCHERY: WHAT EACH FEMALE CARRIED, COLLECTION SHEET (all tanks, one page), STOCK SEVERAL TANKS ON ONE PAGE, NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
+2026-12-30 FISH WELFARE CHECK IN THE SAMPLES SHEET (branch feat/tilapia-welfare-check, NOT merged — owner to approve), 2026-12-28 TANKS PER USER (SECTIONS / SINGLE TANKS INSIDE A SITE) + HATCHERY: DAILY NURSING DEATHS, 2026-12-27 A SITE-LIMITED USER SEES ONLY HIS SITE ON EVERY PAGE, 2026-12-09 HATCHERY OPENS FROM THE FARM PICKER, 2026-12-08 HATCHERY: WHAT EACH FEMALE CARRIED, COLLECTION SHEET (all tanks, one page), STOCK SEVERAL TANKS ON ONE PAGE, NURSING STAGE + DATE MAPS + hapas apart + page keeps its place, 2026-12-07 HATCHERY (phases 1 + 2 of 4: broodstock + LOTS jar → hapa → move), 2026-12-06 METER CALIBRATION + TEST KITS, 2026-12-05 WEEKLY PRINT: FREE NH₃, DELETE-WORKER CONFIRMATION FORGIVES PHONE KEYBOARDS, FEEDS GIVEN + TIMES (feed sheet → print), PRINT: WEEKLY + NURSERY TESTING LOGS, EMPTY-TANK ENTRIES → REVIEW (+ review ordered by tank), UPDATE NOTICE ONLY ON REAL CHANGES, 2026-12-03 ONE-SCREEN DASHBOARD, FREE AMMONIA (calculator + alerts), FARM DOCTOR RELIABLE DATA, AUDIT TRAIL REPORT, PRINT THE PAPER LOGS, SYNTHETIC TEST FILES + same-date re-import fix, small fixes (doctor system volume, restore needs name + password, synthetic test tanks) · 2026-12-02 FARM DOCTOR · 2026-11-29 COMPARE → TAKE AQUAMANAGER'S NUMBERS, AQUAMANAGER RESTOCK · 2026-11-26 SHARED SETTINGS MERGE, reset gap closed (DATA MANAGEMENT) · 2026-11-25 DATA MANAGEMENT · 2026-11-23 OPEN IN CHROME · 2026-11-22 WORKER WITH TWO SITES,
 NOTIFICATIONS THAT SAY WHAT IS NEEDED · 2026-11-18 REVIEW, "PLEASE RECORD THIS DAY" REMINDERS · 2026-11-14 COUNT SURPLUS, GOING BACK IN TIME,
 AUDIT · 2026-11-13 WEEKLY STOCK COUNT, MAINTENANCE + PURCHASES + "TODAY" · 2026-11-12 PHONE NOTIFICATIONS, DAILY RATION, WORK ORDERS v2.
 Everything older is in the long list below (the first ~110 lines of it are the foundations: tenancy, units, sync, feeding, RAS, alerts, tabs).
@@ -751,6 +751,25 @@ Everything older is in the long list below (the first ~110 lines of it are the f
   user / role / session changes (setSession, clearSession, updateUserUI, show, getTX) and daScopeOffRun bumps it after
   the full-list run. Wrapper vars end in "PreSdl" (an earlier "_showPreSc" clashed with another module's → infinite
   show() loop). Test e2e_sitedata T1–T12.
+- FISH WELFARE CHECK IN THE SAMPLES SHEET (owner 2026-12-30; module `welfare.js`, hooks in `samp_sheet.js`, tests
+  `node dev/tests/welfare_unit_test.mjs` (logic, no browser) + `e2e_welfare`). Owner: workers are few → no separate round;
+  it rides on the weekly weighing, and ONLY users ticked "🩺 فحص صحة السمك مع العينات" (perm `welfare_check`, after
+  input_sampling in getPermsList; admin always) see it. Sheet: extra column 🩺 per tank → panel row under it (.wf-row):
+  "✅ الخمسة سليمين" one tap, 5 fish chips, SVG fish with tappable spots (eye, skin, fins, gills, operculum, jaw, spine) +
+  parasites chip; tap 1 = mild (2), tap 2 = severe (organ max), tap 3 clears; appetite 1 tap (أكل كويس 1 / أقل 3 /
+  ماأكلش 4); optional mean length (→ K) and one photo (JPEG ≤480 px, dataURL in the record, ~30–60 KB). State in
+  window._wf (per unit|date; follows the saved record unless typed-not-saved). Saved by daSpSave → daWfSaveAll: ONE
+  record type 'welfare', id wf-<unit>-<date>, status 'observation' (stays out of the review queue). Scoring
+  (daWfAssess, memo by _dataVer): bands from Pedrazzani et al. 2020 (Front. Vet. Sci. 7:606388): DO % saturation
+  (daClbDoSat, freshwater) with RAS adaptation >95 % → 2, temp, pH, free NH₃ (daNH3Pair/daNH3Calc), NO₂ — worst of the 7
+  days up to the check; density vs farm densAlarm; cycle mortality %; K; FCR of the last clean sampling period
+  (daUnitPeriods, periods with no/partial feed dropped) vs the stage's expected FCR; no appetite tap → feed of last 7 d vs
+  the 7 before. Paper gives no index → ours: indicator (max−score)/(max−1), fish part = mean of each fish's WORST spot,
+  category mean, overall mean of categories. Alerts: ≥3 of the fish with the same spot, any severe spot, parasites, did
+  not eat / ate less, worst water band, density, mortality, FCR, weakest category < 60 % — each with likely causes
+  (DA_WF_CAUSE). Page `welfare` (reports menu; welfare_check or view_reports): latest check per tank, 4 categories,
+  weakest point, trend sparkline, tank detail, A4 print (daWfPrint). generateAlerts gets each tank's latest check ≤14 days.
+  Worker strings added to DA_EN / DA_UR at load (daWfI18n resets the translation caches).
 - SAMPLING SHEET + IN-APP CALENDAR (owner 2026-11-08; module `samp_sheet.js`, test `e2e_sampsheet`): VIEWS['tx-sampling']
   = one sheet per farm (tanks with fish on the day, grouped by section): last sample shown, avg g + fish weighed, change
   g / g-per-day while typing, yellow when < 97 % or > 2× last; same day edited in place (id sp-<unit>-<date>); ids
@@ -1001,6 +1020,7 @@ Feeding; invented numbers on a synthetic 91-tank farm: F1 34, F2 57 with mixed s
 e2e_paper uses `dev/tests/data/fh1_synthetic.jpg` (dev/forms/make_fh1_synthetic.py: the farm's form filled with invented
 values, Comic Relief pen-blue — plain one-stroke 1s like handwriting; Inter / Fira 1s read as 7). Run in batches (<300 s per command). harness.DEFAULT_UNITS are SYNTHETIC since 2026-12-03 (800@250, 850@150, 950@100, 900@80, 700@400, 1000@40 — the old ones
 matched a real farm report; the repo is public); cycles / daily / fcr / fsheet / keys / records follow them.
+Logic-only suites (node, no browser): `node dev/tests/push_worker_test.mjs`, `NODE_PATH=/tmp/jstools/node_modules node dev/tests/welfare_unit_test.mjs`.
 Every suite also reports app-side errors (must be 0; `e2e_push` shows exactly 1 on purpose: the mocked missing table push_subs).
 Container setup that worked (2026-11-26): Chromium is already in /opt/pw-browsers → `export PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`; `pip install playwright xlrd --break-system-packages`; acorn/xlsx in /tmp/jstools and `NODE_PATH=/tmp/jstools/node_modules` for `update_functions.js`; `curl -L -o /tmp/mnist.pkl.gz` the mnist URL above for the OCR suites. Do NOT run 6+ suites in parallel (e2e_sync Y11 'Failed to fetch' under load; 13/13 alone). e2e_tanklayout sometimes stops at the F4 arrange click only at the end of a FULL 3-at-a-time run (2 of 4 full runs); alone, under heavy load and in a partial runner it passes 16/16, state checked correct — a timing flake, not a bug.
 
