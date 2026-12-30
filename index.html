@@ -5901,74 +5901,6 @@ function saveHarvestSettings(){
 // ════════════════════════════════════════════════════════════
 // 3. Batch Comparison
 // ════════════════════════════════════════════════════════════
-function renderBatchComparison(){
-  var allTX = getTX();
-  var batches = {};
-
-  _txLiveRows().forEach(function(r){
-    var raw = RAW.find(function(x){return x.unit===r.unit;});
-    if(!raw||!raw.batch) return;
-    var b = raw.batch;
-    if(!batches[b]) batches[b]={batch:b,units:[],totalFish:0,totalBio:0,mortality:0,startFish:0,feed:0,samples:[]};
-    batches[b].units.push(r.unit);
-    batches[b].totalFish += r.fishNo||0;
-    batches[b].totalBio  += r.biomass||0;
-    batches[b].startFish += raw.fishNo||0;
-
-    // Mortality
-    allTX.filter(function(t){return t.type==='mortality'&&t.unit===r.unit;}).forEach(function(t){batches[b].mortality+=t.count||0;});
-    // Feed
-    allTX.filter(function(t){return t.type==='feeding'&&t.unit===r.unit;}).forEach(function(t){batches[b].feed+=t.kg||0;});
-    // Samples
-    allTX.filter(function(t){return t.type==='sampling'&&t.unit===r.unit;}).forEach(function(t){batches[b].samples.push(t);});
-  });
-
-  var rows = Object.values(batches).map(function(b){
-    var survRate = b.startFish>0?((b.startFish-b.mortality)/b.startFish*100):100;
-    var samps    = b.samples.sort(function(a,c){return a.date>c.date?1:-1;});
-    var latestWt = samps.length?(samps[samps.length-1].avgWt||0):0;
-    var startWt  = (RAW.find(function(x){return x.batch===b.batch;})||{}).startWt||0;
-    var days     = startWt&&latestWt&&samps.length ? Math.floor((new Date(samps[samps.length-1].date)-new Date((RAW.find(function(x){return x.batch===b.batch;})||{}).startDate||samps[0].date))/864e5) : 0;
-    var sgr      = startWt&&latestWt&&days>0 ? computeSGR(startWt, latestWt, days) : 0;
-    var bioGain  = b.totalBio - b.startFish*(startWt/1000||0);
-    var fcr      = bioGain>0 ? b.feed/bioGain : 0;
-    return Object.assign(b, {survRate:+survRate.toFixed(1), latestWt:latestWt, sgr:+sgr.toFixed(3), fcr:fcr>0?+fcr.toFixed(2):0, days:days});
-  });
-
-  var h = '<div class="ph"><div><h2>🔬 Batch Comparison</h2>';
-  h += '<p style="font-size:11px;color:var(--muted)">مقارنة أداء الـ batches</p></div></div>';
-
-  if(!rows.length){
-    return h+'<div class="card" style="text-align:center;padding:48px;color:var(--muted)">لا توجد batch data</div>';
-  }
-
-  h += '<div class="card"><div style="overflow-x:auto">';
-  h += '<table style="width:100%;border-collapse:collapse;font-size:12px">';
-  h += '<thead><tr style="background:var(--deep);color:#fff">';
-  ['Batch','وحدات','أيام','Fish','Biomass (MT)','Mortality','Survival %','SGR','FCR','علف (kg)'].forEach(function(c){
-    h+='<th style="padding:8px;text-align:right;white-space:nowrap">'+c+'</th>';
-  });
-  h += '</tr></thead><tbody>';
-  rows.sort(function(a,b){return b.sgr-a.sgr;}).forEach(function(r,i){
-    var survColor = r.survRate>=95?'var(--green)':r.survRate>=90?'var(--amber)':'var(--red)';
-    var sgrColor  = r.sgr>=0.8?'var(--green)':r.sgr>=0.5?'var(--amber)':'var(--red)';
-    var fcrColor  = r.fcr>0&&r.fcr<1.5?'var(--green)':r.fcr<2?'var(--amber)':r.fcr?'var(--red)':'var(--muted)';
-    h += '<tr style="background:'+(i%2===0?'var(--light)':'#fff')+'">';
-    h += '<td style="padding:7px 8px;font-weight:700;color:var(--teal);font-size:11px">'+r.batch.slice(0,18)+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right">'+r.units.length+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right">'+r.days+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right">'+r.totalFish.toLocaleString()+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right;font-weight:700">'+(r.totalBio/1000).toFixed(3)+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right;color:var(--red)">'+r.mortality+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right;font-weight:700;color:'+survColor+'">'+r.survRate+'%</td>';
-    h += '<td style="padding:7px 8px;text-align:right;font-weight:700;color:'+sgrColor+'">'+( r.sgr||'—')+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right;font-weight:700;color:'+fcrColor+'">'+( r.fcr||'—')+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right">'+r.feed.toFixed(0)+'</td>';
-    h += '</tr>';
-  });
-  h += '</tbody></table></div></div>';
-  return h;
-}
 
 // ════════════════════════════════════════════════════════════
 // 5. Mortality Analysis
@@ -6104,87 +6036,6 @@ function renderWQTrends(){
 // ════════════════════════════════════════════════════════════
 // 7. Feed Cost Calculator
 // ════════════════════════════════════════════════════════════
-function renderFeedCostCalc(){
-  var allTX  = getTX();
-  var inv    = getFeedInv();
-  var live   = _txLiveRows().filter(function(r){return(r.fishNo||0)>0&&(farmFilter==='all'||r.farm===farmFilter);});
-
-  // Feed cost per type from inventory
-  var feedCost = {};
-  inv.filter(function(e){return e.txType==='purchase'&&e.price;}).forEach(function(e){
-    feedCost[e.feedType] = e.price; // BD per kg
-  });
-
-  var h = '<div class="ph"><div><h2>💰 Feed Cost Calculator</h2>';
-  h += '<p style="font-size:11px;color:var(--muted)">تكلفة العلف مقابل الكيلو المنتج</p></div></div>';
-
-  // Per unit analysis
-  var rows = [];
-  live.forEach(function(r){
-    var raw = RAW.find(function(x){return x.unit===r.unit;})||{};
-    var feed = allTX.filter(function(t){return t.type==='feeding'&&t.unit===r.unit;});
-    var totalFeedKg  = feed.reduce(function(s,t){return s+(t.kg||0);},0);
-    
-    // Feed cost calculation
-    var totalFeedCost = 0;
-    var byFeedType = {};
-    feed.forEach(function(t){
-      var tp = t.feed||''; 
-      byFeedType[tp]=(byFeedType[tp]||0)+(t.kg||0);
-    });
-    Object.keys(byFeedType).forEach(function(tp){
-      totalFeedCost += byFeedType[tp]*(feedCost[tp]||0);
-    });
-
-    // Bio gain
-    var startBio = raw.fishNo&&raw.startWt ? raw.fishNo*raw.startWt/1000 : 0;
-    var bioGain  = (r.biomass||0) - startBio;
-    var fcr      = bioGain>0 ? totalFeedKg/bioGain : 0;
-    var costPerKg = bioGain>0&&totalFeedCost>0 ? totalFeedCost/bioGain : 0;
-    
-    rows.push({unit:r.unit, farm:r.farm||'', totalFeedKg:+totalFeedKg.toFixed(1), totalFeedCost:+totalFeedCost.toFixed(2), bioGain:+bioGain.toFixed(1), fcr:fcr>0?+fcr.toFixed(2):0, costPerKg:+costPerKg.toFixed(3)});
-  });
-
-  var totFeed = rows.reduce(function(s,r){return s+r.totalFeedKg;},0);
-  var totCost = rows.reduce(function(s,r){return s+r.totalFeedCost;},0);
-  var totBioG = rows.reduce(function(s,r){return s+r.bioGain;},0);
-  var avgFCR  = rows.filter(function(r){return r.fcr>0;}).reduce(function(s,r){return s+r.fcr;},0) / (rows.filter(function(r){return r.fcr>0;}).length||1);
-
-  h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px">';
-  [{icon:'🌾',lbl:'إجمالي العلف',val:totFeed.toFixed(0)+' kg',c:'var(--deep)'},
-   {icon:'💰',lbl:'تكلفة العلف',val:'BD '+totCost.toFixed(0),c:'var(--amber)'},
-   {icon:'⚖️',lbl:'نمو Biomass',val:totBioG.toFixed(0)+' kg',c:'var(--teal)'},
-   {icon:'📊',lbl:'متوسط FCR',val:avgFCR.toFixed(2),c:avgFCR<1.5?'var(--green)':avgFCR<2?'var(--amber)':'var(--red)'},
-  ].forEach(function(k){
-    h+='<div class="card" style="padding:12px;text-align:center"><div style="font-size:20px">'+k.icon+'</div>';
-    h+='<div style="font-size:10px;color:var(--muted);margin:3px 0">'+k.lbl+'</div>';
-    h+='<div style="font-size:16px;font-weight:800;color:'+k.c+'">'+k.val+'</div></div>';
-  });
-  h += '</div>';
-
-  if(!inv.filter(function(e){return e.price;}).length){
-    h += '<div style="background:#fef3c7;border:1px solid var(--amber);border-radius:8px;padding:12px;margin-bottom:12px;font-size:12px">⚠️ لم يتم إدخال أسعار العلف في المخزون — أضف السعر عند إدخال مشتريات العلف لحساب التكلفة بدقة</div>';
-  }
-
-  h += '<div class="card"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">';
-  h += '<thead><tr style="background:var(--deep);color:#fff">';
-  ['الوحدة','علف (kg)','تكلفة (BD)','نمو Bio (kg)','FCR','تكلفة/kg'].forEach(function(c){
-    h+='<th style="padding:8px;text-align:right;white-space:nowrap">'+c+'</th>';
-  });
-  h += '</tr></thead><tbody>';
-  rows.sort(function(a,b){return b.costPerKg-a.costPerKg;}).forEach(function(r,i){
-    h += '<tr style="background:'+(i%2===0?'var(--light)':'#fff')+'">';
-    h += '<td style="padding:7px 8px;font-weight:700;color:var(--teal)">'+r.unit+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right">'+r.totalFeedKg+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right;color:var(--amber);font-weight:700">'+(r.totalFeedCost||'—')+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right">'+r.bioGain+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right;color:'+(r.fcr>0&&r.fcr<1.5?'var(--green)':r.fcr<2?'var(--amber)':'var(--red)')+';font-weight:700">'+( r.fcr||'—')+'</td>';
-    h += '<td style="padding:7px 8px;text-align:right;font-weight:700;color:'+(r.costPerKg>0?'var(--deep)':'var(--muted)')+'">'+( r.costPerKg||'—')+'</td>';
-    h += '</tr>';
-  });
-  h += '</tbody></table></div></div>';
-  return h;
-}
 
 function renderUnitTrend(){
   var allUnits = allUnitNames().filter(function(n){
@@ -7514,7 +7365,7 @@ function sampSaveAll(){
     if(ls){
       daysSinceLast=Math.max(1,Math.floor((new Date(date)-new Date(ls.date))/86400000));
       sgr=computeSGR(ls.avgWt,avgWt,daysSinceLast);
-      feedSinceLast=getTX().filter(function(t){return t.unit===r.unit&&t.type==='feeding'&&t.date>=ls.date&&t.date<=date;}).reduce(function(s,t){return s+(t.kg||0);},0);
+      feedSinceLast=getTX().filter(function(t){return t.unit===r.unit&&t.type==='feeding'&&t.date>ls.date&&t.date<=date;}).reduce(function(s,t){return s+(t.kg||0);},0);
       var wg=(avgWt-ls.avgWt)/1000*(r.fishNo||0);if(wg>0&&feedSinceLast>0)fcr=feedSinceLast/wg;
     }
     addTX({type:'sampling',date:date,unit:r.unit,avgWt:avgWt,sampleN:sampleN,biomass:biomass,sgr:sgr,fcr:fcr,daysSinceLast:daysSinceLast,feedSinceLast:feedSinceLast,notes:notes});saved++;
@@ -10918,7 +10769,12 @@ async function syncOfflineQueue(){
             feed_type:e.feedType || '', kg:e.kg || 0, tx_type:e.txType || 'purchase', date:e.date || '', price:e.price || null, notes:e.notes || '', data:e, ts:e.ts || new Date().toISOString()})}); }
       }catch(err){ keep.push(it); }
     }
-    saveOfflineQueue(keep);
+    // The queue may have changed while the uploads were awaited: keep what was added meanwhile, and if it was cleared
+    // (data reset), do not bring the failed items back (review 2026-12-30)
+    var cur = getOfflineQueue(), qIds = {}, curIds = {};
+    q.forEach(function(x){ qIds[x.id] = 1; }); cur.forEach(function(x){ curIds[x.id] = 1; });
+    var cleared = q.some(function(x){ return !curIds[x.id]; }), added = cur.filter(function(x){ return !qIds[x.id]; });
+    saveOfflineQueue((cleared ? [] : keep).concat(added));
     var done = q.length - keep.length;
     if(done > 0) toast('✅ اترفع ' + done + ' عملية كانت مستنية النت');
   }finally{ _offSyncing = false; try{ updateOfflineStatus(); }catch(e){} }
@@ -11638,7 +11494,7 @@ function daUnitPeriods(unit, list){
     ev.forEach(function(t){
       var f = DA_SUB_FIELD[t.type]; if(!f) return;
       var n = parseInt(t[f]) || 0; if(n <= 0) return; sub += n;
-      if(t.type === 'mortality') pend.rem.push({d:d, n:n, dead:true});
+      if(t.type === 'mortality' || t.type === 'adjustment') pend.rem.push({d:d, n:n, dead:true});   // a count shortage is lost fish (like alloc.js): biological FCR credits it, economic does not
       else{
         var kg = parseFloat(t.kg) || 0, w = parseFloat(t.avgWt) || (kg > 0 ? kg * 1000 / n : 0);
         if(w > 0){ pend.kgOut += n * w / 1000; outW = w; } else pend.rem.push({d:d, n:n, dead:false});
@@ -11768,9 +11624,10 @@ function daFcrAlerts(){
   daFcrFilter({farm:farmFilter, from:daAddDays(today, -28), to:today}).forEach(function(p){ (secs[p.section] = secs[p.section] || []).push(p); });
   Object.keys(secs).sort().forEach(function(k){
     var s = daFcrSum(secs[k], st);
-    if(s.n < 2 || s.feed < 100 || s.fcr == null || !s.exp || s.fcr <= s.exp * 1.25) return;
-    out.push({level:s.fcr > s.exp * 1.5 ? 'warn' : 'info', icon:'🎯', title:'FCR أعلى من المتوقع — ' + k, unit:'', section:k,
-      msg:k + ': FCR ' + s.fcr.toFixed(2) + ' والمتوقع ' + s.exp.toFixed(2) + ' (آخر 4 أسابيع، ' + s.n + ' فترة) — راجع كميات العلف والعينات والنفوق', action:'fcr-stage'});
+    var v = Math.max(s.fcr || 0, s.efcr || 0);   // economic FCR (feed per kg of fish still there) counts too: losses must not hide a bad FCR
+    if(s.n < 2 || s.feed < 100 || !(v > 0) || !s.exp || v <= s.exp * 1.25) return;
+    out.push({level:v > s.exp * 1.5 ? 'warn' : 'info', icon:'🎯', title:'FCR أعلى من المتوقع — ' + k, unit:'', section:k,
+      msg:k + ': FCR ' + (s.fcr != null ? s.fcr.toFixed(2) : '—') + (s.efcr != null ? ' (اقتصادي ' + s.efcr.toFixed(2) + ')' : '') + ' والمتوقع ' + s.exp.toFixed(2) + ' (آخر 4 أسابيع، ' + s.n + ' فترة) — راجع كميات العلف والعينات والنفوق وفرق العد', action:'fcr-stage'});
   });
   return out;
 }
@@ -15489,6 +15346,15 @@ function daSpCheck(el){   // change since the last sample, while typing
   c.innerHTML = '<span style="color:' + (odd ? 'var(--amber)' : 'var(--green)') + ';font-weight:700">' + (d >= 0 ? '+' : '') + Math.round(d) + ' g</span><br><span style="color:var(--muted)">' + (d / days).toFixed(1) + ' g/d</span>';
   if(odd) el.classList.add('ocr-low');
 }
+function daSpPeriod(u, date, avg){
+  if(typeof daUnitPeriods !== 'function') return null;
+  try{
+    var list = (daTxByUnit()[u] || []).filter(function(t){ return !t.deleted && !(t.type === 'sampling' && t.date === date && !t.link); });
+    list = list.concat([{id:'sp-tmp', type:'sampling', date:date, unit:u, avgWt:avg}]);
+    var ps = daUnitPeriods(u, list).filter(function(p){ return p.to === date; });
+    return ps.length ? ps[ps.length - 1] : null;
+  }catch(e){ return null; }
+}
 function daSpSave(){
   var st = window._sp, date = st.date, n = 0, upd = 0, bad = [], odd = [];
   var rows = Array.prototype.slice.call(document.querySelectorAll('.sp-t tbody tr'));
@@ -15501,8 +15367,10 @@ function daSpSave(){
     if(!w){ return; } var avg = parseFloat(w.replace(',', '.')), N = parseInt((document.getElementById('sp-n-' + u) || {}).value) || 0, s = daStateEnd(u, date), L = daSpLast(u, date);
     var rec = {avgWt:avg, sampleN:N, biomass:(s.fish || 0) * avg / 1000, sgr:0, fcr:0, daysSinceLast:0, feedSinceLast:0};
     if(L){ rec.daysSinceLast = Math.max(1, daDaysBetween(L.date, date)); rec.sgr = computeSGR(L.avgWt, avg, rec.daysSinceLast);
-      rec.feedSinceLast = (daTxByUnit()[u] || []).filter(function(t){ return t.type === 'feeding' && !t.deleted && t.date >= L.date && t.date <= date; }).reduce(function(a, t){ return a + (parseFloat(t.kg) || 0); }, 0);
-      var wg = (avg - L.avgWt) / 1000 * (s.fish || 0), f1 = daFcrSafe(rec.feedSinceLast, wg, (s.fish || 0) * L.avgWt / 1000); if(f1 !== null) rec.fcr = f1; }
+      // feed of the days after the last sample up to this one (the last sample's own day belongs to the period before it)
+      rec.feedSinceLast = (daTxByUnit()[u] || []).filter(function(t){ return t.type === 'feeding' && !t.deleted && t.date > L.date && t.date <= date; }).reduce(function(a, t){ return a + (parseFloat(t.kg) || 0); }, 0);
+      var wg = (avg - L.avgWt) / 1000 * (s.fish || 0), f1 = daFcrSafe(rec.feedSinceLast, wg, (s.fish || 0) * L.avgWt / 1000); if(f1 !== null) rec.fcr = f1;
+      var P = daSpPeriod(u, date, avg); if(P && P.from === L.date){ rec.feedSinceLast = P.feed; rec.fcr = P.fcr || 0; } }
     if(cur){ if(+cur.avgWt !== avg || (+cur.sampleN || 0) !== N){ updateTX(cur.id, rec); upd++; } }
     else { addTX(Object.assign({id:'sp-' + u + '-' + date, type:'sampling', date:date, unit:u, source:'sheet', _skipValidation:true}, rec)); n++; } });
   if(window._daActiveTab) window._daActiveTab.dirty = false;
@@ -16806,30 +16674,34 @@ if(!window._daPushWrapped){
 // are left alone. The answer is kept per site and day ("feed_day" record) and shown on the entry status board.
 var DA_FRATION_KEY = 'daracqua_plan_v1_fration';   // synced: {unit: {kg, from}}
 var DA_FD_T = {
-  ar:{q:'خلصتوا العلف كله النهارده؟', full:'✅ كامل — املا الكميات', less:'⚠️ أقل من المطلوب', why:'السبب (ليه أقل؟)', need:'⚠️ اكتب سبب إن العلف أقل الأول', filled:'✅ اتملى العلف اليومي — راجع واحفظ', none:'مفيش علف يومي متحدد لـ', ph:'مثلاً: السمك مكانش بياكل / الأكسجين واطي', pin:'📌 ثبّت الكميات دي كعلف يومي'},
-  en:{q:'Was all the feed given today?', full:'✅ Full — fill the amounts', less:'⚠️ Less than planned', why:'Reason (why less?)', need:'⚠️ Write why the feed was less first', filled:'✅ Daily ration filled — check and save', none:'No daily ration set for', ph:'e.g. fish not eating / low oxygen', pin:'📌 Pin these amounts as the daily ration'},
-  ur:{q:'کیا آج پوری فیڈ دے دی؟', full:'✅ پوری — مقدار بھریں', less:'⚠️ مقررہ سے کم', why:'وجہ (کم کیوں؟)', need:'⚠️ پہلے کم فیڈ کی وجہ لکھیں', filled:'✅ روزانہ فیڈ بھر دی — چیک کر کے محفوظ کریں', none:'روزانہ فیڈ مقرر نہیں:', ph:'مثلاً: مچھلی نہیں کھا رہی / آکسیجن کم', pin:'📌 یہ مقدار روزانہ فیڈ مقرر کریں'}};
+  ar:{q:'خلصتوا العلف كله النهارده؟', full:'✅ كامل — املا الكميات', less:'⚠️ أقل من المطلوب', why:'السبب (ليه أقل؟)', need:'⚠️ اكتب سبب إن العلف أقل الأول', filled:'✅ اتملى العلف اليومي — راجع واحفظ', none:'مفيش علف يومي متحدد لـ', ph:'مثلاً: السمك مكانش بياكل / الأكسجين واطي', pin:'📌 ثبّت الكميات دي كعلف يومي', moved:'عدد السمك اتغير أكتر من 10% من يوم العلف اليومي، اكتبوا الكمية وثبّتوا علف جديد:'},
+  en:{q:'Was all the feed given today?', full:'✅ Full — fill the amounts', less:'⚠️ Less than planned', why:'Reason (why less?)', need:'⚠️ Write why the feed was less first', filled:'✅ Daily ration filled — check and save', none:'No daily ration set for', ph:'e.g. fish not eating / low oxygen', pin:'📌 Pin these amounts as the daily ration', moved:'Fish count changed more than 10% since the ration was set; type the amount and pin a new ration:'},
+  ur:{q:'کیا آج پوری فیڈ دے دی؟', full:'✅ پوری — مقدار بھریں', less:'⚠️ مقررہ سے کم', why:'وجہ (کم کیوں؟)', need:'⚠️ پہلے کم فیڈ کی وجہ لکھیں', filled:'✅ روزانہ فیڈ بھر دی — چیک کر کے محفوظ کریں', none:'روزانہ فیڈ مقرر نہیں:', ph:'مثلاً: مچھلی نہیں کھا رہی / آکسیجن کم', pin:'📌 یہ مقدار روزانہ فیڈ مقرر کریں', moved:'روزانہ فیڈ مقرر ہونے کے بعد مچھلی کی تعداد 10% سے زیادہ بدل گئی، مقدار لکھیں اور نئی فیڈ مقرر کریں:'}};
 function daFdT(){ var l = typeof daLangNow === 'function' ? daLangNow() : (isAr ? 'ar' : 'en'); return DA_FD_T[l] || DA_FD_T.ar; }
 function daFration(){ try{ return JSON.parse(localStorage.getItem(DA_FRATION_KEY) || '{}') || {}; }catch(e){ return {}; } }
 function daFsRation(unit, date){   // the newest daily ration on or before the day: a pinned one or a "new feed sheet" order
   var best = null, p = daFration()[unit]; if(p && p.from <= date && p.kg > 0) best = {kg:+p.kg, from:p.from, by:'pin'};
   if(typeof daWoAll === 'function') daWoAll().forEach(function(o){ if(o.kind !== 'feed' || o.status === 'notdone' || o.date > date || (o.tanks || []).indexOf(unit) < 0) return;
     var kg = (o.kgs || {})[unit] !== undefined ? +o.kgs[unit] : +o.kg; if(kg >= 0 && (!best || o.date >= best.from)) best = {kg:kg, from:o.date, by:'order'}; });
+  if(best){ var f0 = best.by === 'pin' && p && p.fish > 0 ? +p.fish : ((typeof daStateEnd === 'function' ? daStateEnd(unit, best.from) : {}) || {}).fish; if(f0 > 0) best.fish = f0; }   // fish when the ration was set
   return best;
 }
+function daFdMoved(R, fishNow){ return !!(R && R.fish > 0 && fishNow > 0 && Math.abs(fishNow - R.fish) / R.fish > 0.10); }
 function daFdRec(farm, date){ return getTX().filter(function(t){ return t.type === 'feed_day' && !t.deleted && t.farm === farm && t.date === date; })[0] || null; }
 function daFdFill(){
-  var st = window._fs; if(!st || !st.rows) return; var T = daFdT(), miss = [], n = 0;
+  var st = window._fs; if(!st || !st.rows) return; var T = daFdT(), miss = [], moved = [], n = 0;
   st.rows.forEach(function(r){ if(r.i === undefined || !(r.fish > 0)) return; var meals = (r.meals || []).length || 1, first = document.getElementById('fs-' + r.i + '-m0'); if(!first || first.disabled) return;
     var cur = []; for(var k = 0; k < meals; k++){ var e = document.getElementById('fs-' + r.i + '-m' + k); if(e) cur.push(String(e.value).trim()); }
     if(cur.some(function(v){ return /^[xX×✕]$/.test(v); })) return;   // not fed today (X / an order): leave it
     var R = daFsRation(r.unit, st.date); if(!R){ miss.push(r.no ? r.no.label : r.unit); return; }
+    if(daFdMoved(R, r.fish)){ moved.push(r.no ? r.no.label : r.unit); return; }
     var each = R.kg / meals, g = r.gunit === 'g';
     for(var j = 0; j < meals; j++){ var el = document.getElementById('fs-' + r.i + '-m' + j); if(!el) continue;
       el.value = g ? String(Math.round(each * 1000)) : String(+each.toFixed(3)); el.dispatchEvent(new Event('input', {bubbles:true})); }
     n++; });
-  toast(T.filled + (miss.length ? ' · ' + T.none + ' ' + miss.slice(0, 8).join('، ') + (miss.length > 8 ? '…' : '') : ''));
-  return {filled:n, missing:miss};
+  toast(T.filled + (miss.length ? ' · ' + T.none + ' ' + miss.slice(0, 8).join('، ') + (miss.length > 8 ? '…' : '') : '')
+    + (moved.length ? ' · ⚠️ ' + (T.moved || DA_FD_T.ar.moved) + ' ' + moved.slice(0, 8).join('، ') + (moved.length > 8 ? '…' : '') : ''));
+  return {filled:n, missing:miss, moved:moved};
 }
 function daFdChoose(mode){ var st = window._fs; if(!st) return; st.fdMode = mode; if(mode === 'full'){ st.fdReason = ''; daFdFill(); } daFdCard(); }
 function daFdCard(){
@@ -16843,7 +16715,7 @@ function daFdCard(){
 }
 function daFdPin(){   // supervisors: the amounts now in the sheet become each tank's daily ration from the sheet's day
   var st = window._fs; if(!st || !st.rows) return; var P = daFration(), n = 0;
-  st.rows.forEach(function(r){ if(r.i === undefined) return; var x = daFsRead(r); if(x.mealLocked || x.bad || x.anyX || !(x.kg > 0)) return; P[r.unit] = {kg:+x.kg.toFixed(3), from:st.date}; n++; });
+  st.rows.forEach(function(r){ if(r.i === undefined) return; var x = daFsRead(r); if(x.mealLocked || x.bad || x.anyX || !(x.kg > 0)) return; P[r.unit] = {kg:+x.kg.toFixed(3), from:st.date, fish:r.fish || 0}; n++; });
   if(!n){ toast('⚠️ اكتب الكميات في الشيت الأول'); return; }
   if(!confirm('تثبيت العلف اليومي لـ ' + n + ' تانك من ' + st.date + '؟\nالعمال لما يختاروا "✅ كامل" الشيت هيتملى بالكميات دي.')) return;
   localStorage.setItem(DA_FRATION_KEY, JSON.stringify(P)); toast('📌 اتثبت العلف اليومي لـ ' + n + ' تانك — هيوصل لكل الموبايلات');
@@ -21127,6 +20999,154 @@ if(!window._daScopeWrapped){
     var f = window[n]; if(typeof f !== 'function') return;
     window[n] = function(){ return daScopeOffRun(f, this, arguments); };
   });
+}
+
+// ══════════════════════════════════════════════════════════
+//  FEED COST + BATCH COMPARISON — FCR FROM THE PERIOD ENGINE (review 2026-12-30)
+// ══════════════════════════════════════════════════════════
+// Both pages used to divide ALL feed ever recorded on a tank by (biomass now − biomass at the first stocking): fish moved
+// out or harvested were never credited and old cycles were mixed in, so FCR and cost per kg came out up to double.
+// They now sum the same periods as the "FCR per stage" page (daUnitPeriods: between two weights of one tank, fish
+// removed in between valued at their weight; untrusted periods dropped by daPeriodIssue) and show the ECONOMIC FCR:
+// feed ÷ (biomass gained by the fish still there + fish moved out or harvested). Totals are Σfeed ÷ Σgain, not an
+// average of tank FCRs. Cost per kg = the tank's average feed price × economic FCR.
+function daPagePeriods(unit, st){
+  return daAllPeriods().filter(function(p){ return p.unit === unit && !(daPeriodIssue(p, st) || {}).drop; });
+}
+
+function renderFeedCostCalc(){
+  var allTX  = getTX();
+  var inv    = getFeedInv();
+  var st     = daFcrStages();
+  var live   = _txLiveRows().filter(function(r){return(r.fishNo||0)>0&&(farmFilter==='all'||r.farm===farmFilter);});
+
+  // Feed cost per type from inventory (last purchase price, BD per kg)
+  var feedCost = {};
+  inv.filter(function(e){return e.txType==='purchase'&&e.price;}).forEach(function(e){ feedCost[e.feedType] = e.price; });
+
+  var h = '<div class="ph"><div><h2>💰 Feed Cost Calculator</h2>';
+  h += '<p style="font-size:11px;color:var(--muted)">تكلفة العلف مقابل الكيلو المنتج — FCR اقتصادي من فترات العينات (نفس صفحة FCR حسب المرحلة)</p></div></div>';
+
+  var rows = [];
+  live.forEach(function(r){
+    var ps = daPagePeriods(r.unit, st);
+    var feedKg = ps.reduce(function(a,p){return a+p.feed;},0), gainE = ps.reduce(function(a,p){return a+p.gainE;},0);
+    // average price of this tank's feed (by feed type, all its feeding records)
+    var kgAll = 0, bdAll = 0;
+    allTX.forEach(function(t){ if(t.type!=='feeding'||t.unit!==r.unit||t.deleted) return; var kg = parseFloat(t.kg)||0, pr = feedCost[t.feed||'']||0; if(kg>0&&pr>0){ kgAll += kg; bdAll += kg*pr; } });
+    var price = kgAll > 0 ? bdAll/kgAll : 0;
+    var fcr = daFcrSafe(feedKg, gainE, 0) || 0;
+    rows.push({unit:r.unit, farm:r.farm||'', totalFeedKg:+feedKg.toFixed(1), totalFeedCost:+(feedKg*price).toFixed(2), bioGain:+gainE.toFixed(1),
+      fcr:fcr>0?+fcr.toFixed(2):0, costPerKg:fcr>0&&price>0?+(fcr*price).toFixed(3):0, periods:ps.length});
+  });
+
+  var totFeed = rows.reduce(function(s,r){return s+r.totalFeedKg;},0);
+  var totCost = rows.reduce(function(s,r){return s+r.totalFeedCost;},0);
+  var totBioG = rows.reduce(function(s,r){return s+r.bioGain;},0);
+  var avgFCR  = daFcrSafe(totFeed, totBioG, 0) || 0;   // weighted: Σfeed ÷ Σgain
+
+  h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px">';
+  [{icon:'🌾',lbl:'العلف (فترات العينات)',val:totFeed.toFixed(0)+' kg',c:'var(--deep)'},
+   {icon:'💰',lbl:'تكلفة العلف',val:'BD '+totCost.toFixed(0),c:'var(--amber)'},
+   {icon:'⚖️',lbl:'نمو Biomass',val:totBioG.toFixed(0)+' kg',c:'var(--teal)'},
+   {icon:'📊',lbl:'FCR اقتصادي',val:avgFCR?avgFCR.toFixed(2):'—',c:!avgFCR?'var(--muted)':avgFCR<1.5?'var(--green)':avgFCR<2?'var(--amber)':'var(--red)'},
+  ].forEach(function(k){
+    h+='<div class="card" style="padding:12px;text-align:center"><div style="font-size:20px">'+k.icon+'</div>';
+    h+='<div style="font-size:10px;color:var(--muted);margin:3px 0">'+k.lbl+'</div>';
+    h+='<div style="font-size:16px;font-weight:800;color:'+k.c+'">'+k.val+'</div></div>';
+  });
+  h += '</div>';
+
+  if(!inv.filter(function(e){return e.price;}).length){
+    h += '<div style="background:#fef3c7;border:1px solid var(--amber);border-radius:8px;padding:12px;margin-bottom:12px;font-size:12px">⚠️ لم يتم إدخال أسعار العلف في المخزون — أضف السعر عند إدخال مشتريات العلف لحساب التكلفة</div>';
+  }
+  h += '<div style="font-size:11px;color:var(--muted);margin-bottom:8px">العلف والنمو بين العينات بس (السمك اللي اتنقل أو اتحصد بيتحسب بوزنه). تانك من غير عينتين مش هيظهر له FCR.</div>';
+
+  h += '<div class="card"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">';
+  h += '<thead><tr style="background:var(--deep);color:#fff">';
+  ['الوحدة','علف (kg)','تكلفة (BD)','نمو Bio (kg)','FCR','تكلفة/kg'].forEach(function(c){
+    h+='<th style="padding:8px;text-align:right;white-space:nowrap">'+c+'</th>';
+  });
+  h += '</tr></thead><tbody>';
+  rows.sort(function(a,b){return b.costPerKg-a.costPerKg;}).forEach(function(r,i){
+    h += '<tr style="background:'+(i%2===0?'var(--light)':'#fff')+'">';
+    h += '<td style="padding:7px 8px;font-weight:700;color:var(--teal)">'+r.unit+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right">'+r.totalFeedKg+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right;color:var(--amber);font-weight:700">'+(r.totalFeedCost||'—')+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right">'+r.bioGain+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right;color:'+(r.fcr>0&&r.fcr<1.5?'var(--green)':r.fcr>0&&r.fcr<2?'var(--amber)':r.fcr?'var(--red)':'var(--muted)')+';font-weight:700">'+(r.fcr||'—')+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right;font-weight:700;color:'+(r.costPerKg>0?'var(--deep)':'var(--muted)')+'">'+(r.costPerKg||'—')+'</td>';
+    h += '</tr>';
+  });
+  h += '</tbody></table></div></div>';
+  return h;
+}
+
+function renderBatchComparison(){
+  var allTX = getTX();
+  var st = daFcrStages();
+  var batches = {};
+
+  _txLiveRows().forEach(function(r){
+    var raw = RAW.find(function(x){return x.unit===r.unit;});
+    if(!raw||!raw.batch) return;
+    var b = raw.batch;
+    if(!batches[b]) batches[b]={batch:b,units:[],totalFish:0,totalBio:0,mortality:0,startFish:0,feed:0,samples:[],periods:[]};
+    batches[b].units.push(r.unit);
+    batches[b].totalFish += r.fishNo||0;
+    batches[b].totalBio  += r.biomass||0;
+    batches[b].startFish += raw.fishNo||0;
+    allTX.filter(function(t){return t.type==='mortality'&&t.unit===r.unit&&!t.deleted;}).forEach(function(t){batches[b].mortality+=parseInt(t.count)||0;});
+    allTX.filter(function(t){return t.type==='sampling'&&t.unit===r.unit&&!t.deleted;}).forEach(function(t){batches[b].samples.push(t);});
+    batches[b].periods = batches[b].periods.concat(daPagePeriods(r.unit, st));
+  });
+
+  var rows = Object.values(batches).map(function(b){
+    var survRate = b.startFish>0?((b.startFish-b.mortality)/b.startFish*100):100;
+    var samps    = b.samples.sort(function(a,c){return a.date>c.date?1:-1;});
+    var latestWt = samps.length?(samps[samps.length-1].avgWt||0):0;
+    var startWt  = (RAW.find(function(x){return x.batch===b.batch;})||{}).startWt||0;
+    var days     = startWt&&latestWt&&samps.length ? Math.floor((new Date(samps[samps.length-1].date)-new Date((RAW.find(function(x){return x.batch===b.batch;})||{}).startDate||samps[0].date))/864e5) : 0;
+    var sgr      = startWt&&latestWt&&days>0 ? computeSGR(startWt, latestWt, days) : 0;
+    var s        = daFcrSum(b.periods, st);   // economic FCR over the batch's sample periods
+    var fcr      = s.efcr || 0;
+    b.feed = s.feed;
+    return Object.assign(b, {survRate:+survRate.toFixed(1), latestWt:latestWt, sgr:+sgr.toFixed(3), fcr:fcr>0?+fcr.toFixed(2):0, days:days});
+  });
+
+  var h = '<div class="ph"><div><h2>🔬 Batch Comparison</h2>';
+  h += '<p style="font-size:11px;color:var(--muted)">مقارنة أداء الـ batches — FCR اقتصادي والعلف من فترات العينات</p></div></div>';
+
+  if(!rows.length){
+    return h+'<div class="card" style="text-align:center;padding:48px;color:var(--muted)">لا توجد batch data</div>';
+  }
+
+  h += '<div class="card"><div style="overflow-x:auto">';
+  h += '<table style="width:100%;border-collapse:collapse;font-size:12px">';
+  h += '<thead><tr style="background:var(--deep);color:#fff">';
+  ['Batch','وحدات','أيام','Fish','Biomass (MT)','Mortality','Survival %','SGR','FCR','علف (kg)'].forEach(function(c){
+    h+='<th style="padding:8px;text-align:right;white-space:nowrap">'+c+'</th>';
+  });
+  h += '</tr></thead><tbody>';
+  rows.sort(function(a,b){return b.sgr-a.sgr;}).forEach(function(r,i){
+    var survColor = r.survRate>=95?'var(--green)':r.survRate>=90?'var(--amber)':'var(--red)';
+    var sgrColor  = r.sgr>=0.8?'var(--green)':r.sgr>=0.5?'var(--amber)':'var(--red)';
+    var fcrColor  = r.fcr>0&&r.fcr<1.5?'var(--green)':r.fcr>0&&r.fcr<2?'var(--amber)':r.fcr?'var(--red)':'var(--muted)';
+    h += '<tr style="background:'+(i%2===0?'var(--light)':'#fff')+'">';
+    h += '<td style="padding:7px 8px;font-weight:700;color:var(--teal);font-size:11px">'+daEsc(String(r.batch).slice(0,18))+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right">'+r.units.length+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right">'+r.days+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right">'+r.totalFish.toLocaleString()+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right;font-weight:700">'+(r.totalBio/1000).toFixed(3)+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right;color:var(--red)">'+r.mortality+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right;font-weight:700;color:'+survColor+'">'+r.survRate+'%</td>';
+    h += '<td style="padding:7px 8px;text-align:right;font-weight:700;color:'+sgrColor+'">'+(r.sgr||'—')+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right;font-weight:700;color:'+fcrColor+'">'+(r.fcr||'—')+'</td>';
+    h += '<td style="padding:7px 8px;text-align:right">'+(+r.feed.toFixed(0)).toLocaleString()+'</td>';
+    h += '</tr>';
+  });
+  h += '</tbody></table></div></div>';
+  return h;
 }
 
 // ── Init ──────────────────────────────────────

@@ -50,7 +50,7 @@ function daUnitPeriods(unit, list){
     ev.forEach(function(t){
       var f = DA_SUB_FIELD[t.type]; if(!f) return;
       var n = parseInt(t[f]) || 0; if(n <= 0) return; sub += n;
-      if(t.type === 'mortality') pend.rem.push({d:d, n:n, dead:true});
+      if(t.type === 'mortality' || t.type === 'adjustment') pend.rem.push({d:d, n:n, dead:true});   // a count shortage is lost fish (like alloc.js): biological FCR credits it, economic does not
       else{
         var kg = parseFloat(t.kg) || 0, w = parseFloat(t.avgWt) || (kg > 0 ? kg * 1000 / n : 0);
         if(w > 0){ pend.kgOut += n * w / 1000; outW = w; } else pend.rem.push({d:d, n:n, dead:false});
@@ -180,9 +180,10 @@ function daFcrAlerts(){
   daFcrFilter({farm:farmFilter, from:daAddDays(today, -28), to:today}).forEach(function(p){ (secs[p.section] = secs[p.section] || []).push(p); });
   Object.keys(secs).sort().forEach(function(k){
     var s = daFcrSum(secs[k], st);
-    if(s.n < 2 || s.feed < 100 || s.fcr == null || !s.exp || s.fcr <= s.exp * 1.25) return;
-    out.push({level:s.fcr > s.exp * 1.5 ? 'warn' : 'info', icon:'🎯', title:'FCR أعلى من المتوقع — ' + k, unit:'', section:k,
-      msg:k + ': FCR ' + s.fcr.toFixed(2) + ' والمتوقع ' + s.exp.toFixed(2) + ' (آخر 4 أسابيع، ' + s.n + ' فترة) — راجع كميات العلف والعينات والنفوق', action:'fcr-stage'});
+    var v = Math.max(s.fcr || 0, s.efcr || 0);   // economic FCR (feed per kg of fish still there) counts too: losses must not hide a bad FCR
+    if(s.n < 2 || s.feed < 100 || !(v > 0) || !s.exp || v <= s.exp * 1.25) return;
+    out.push({level:v > s.exp * 1.5 ? 'warn' : 'info', icon:'🎯', title:'FCR أعلى من المتوقع — ' + k, unit:'', section:k,
+      msg:k + ': FCR ' + (s.fcr != null ? s.fcr.toFixed(2) : '—') + (s.efcr != null ? ' (اقتصادي ' + s.efcr.toFixed(2) + ')' : '') + ' والمتوقع ' + s.exp.toFixed(2) + ' (آخر 4 أسابيع، ' + s.n + ' فترة) — راجع كميات العلف والعينات والنفوق وفرق العد', action:'fcr-stage'});
   });
   return out;
 }

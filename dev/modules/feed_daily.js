@@ -8,30 +8,35 @@
 // are left alone. The answer is kept per site and day ("feed_day" record) and shown on the entry status board.
 var DA_FRATION_KEY = 'daracqua_plan_v1_fration';   // synced: {unit: {kg, from}}
 var DA_FD_T = {
-  ar:{q:'خلصتوا العلف كله النهارده؟', full:'✅ كامل — املا الكميات', less:'⚠️ أقل من المطلوب', why:'السبب (ليه أقل؟)', need:'⚠️ اكتب سبب إن العلف أقل الأول', filled:'✅ اتملى العلف اليومي — راجع واحفظ', none:'مفيش علف يومي متحدد لـ', ph:'مثلاً: السمك مكانش بياكل / الأكسجين واطي', pin:'📌 ثبّت الكميات دي كعلف يومي'},
-  en:{q:'Was all the feed given today?', full:'✅ Full — fill the amounts', less:'⚠️ Less than planned', why:'Reason (why less?)', need:'⚠️ Write why the feed was less first', filled:'✅ Daily ration filled — check and save', none:'No daily ration set for', ph:'e.g. fish not eating / low oxygen', pin:'📌 Pin these amounts as the daily ration'},
-  ur:{q:'کیا آج پوری فیڈ دے دی؟', full:'✅ پوری — مقدار بھریں', less:'⚠️ مقررہ سے کم', why:'وجہ (کم کیوں؟)', need:'⚠️ پہلے کم فیڈ کی وجہ لکھیں', filled:'✅ روزانہ فیڈ بھر دی — چیک کر کے محفوظ کریں', none:'روزانہ فیڈ مقرر نہیں:', ph:'مثلاً: مچھلی نہیں کھا رہی / آکسیجن کم', pin:'📌 یہ مقدار روزانہ فیڈ مقرر کریں'}};
+  ar:{q:'خلصتوا العلف كله النهارده؟', full:'✅ كامل — املا الكميات', less:'⚠️ أقل من المطلوب', why:'السبب (ليه أقل؟)', need:'⚠️ اكتب سبب إن العلف أقل الأول', filled:'✅ اتملى العلف اليومي — راجع واحفظ', none:'مفيش علف يومي متحدد لـ', ph:'مثلاً: السمك مكانش بياكل / الأكسجين واطي', pin:'📌 ثبّت الكميات دي كعلف يومي', moved:'عدد السمك اتغير أكتر من 10% من يوم العلف اليومي، اكتبوا الكمية وثبّتوا علف جديد:'},
+  en:{q:'Was all the feed given today?', full:'✅ Full — fill the amounts', less:'⚠️ Less than planned', why:'Reason (why less?)', need:'⚠️ Write why the feed was less first', filled:'✅ Daily ration filled — check and save', none:'No daily ration set for', ph:'e.g. fish not eating / low oxygen', pin:'📌 Pin these amounts as the daily ration', moved:'Fish count changed more than 10% since the ration was set; type the amount and pin a new ration:'},
+  ur:{q:'کیا آج پوری فیڈ دے دی؟', full:'✅ پوری — مقدار بھریں', less:'⚠️ مقررہ سے کم', why:'وجہ (کم کیوں؟)', need:'⚠️ پہلے کم فیڈ کی وجہ لکھیں', filled:'✅ روزانہ فیڈ بھر دی — چیک کر کے محفوظ کریں', none:'روزانہ فیڈ مقرر نہیں:', ph:'مثلاً: مچھلی نہیں کھا رہی / آکسیجن کم', pin:'📌 یہ مقدار روزانہ فیڈ مقرر کریں', moved:'روزانہ فیڈ مقرر ہونے کے بعد مچھلی کی تعداد 10% سے زیادہ بدل گئی، مقدار لکھیں اور نئی فیڈ مقرر کریں:'}};
 function daFdT(){ var l = typeof daLangNow === 'function' ? daLangNow() : (isAr ? 'ar' : 'en'); return DA_FD_T[l] || DA_FD_T.ar; }
 function daFration(){ try{ return JSON.parse(localStorage.getItem(DA_FRATION_KEY) || '{}') || {}; }catch(e){ return {}; } }
 function daFsRation(unit, date){   // the newest daily ration on or before the day: a pinned one or a "new feed sheet" order
   var best = null, p = daFration()[unit]; if(p && p.from <= date && p.kg > 0) best = {kg:+p.kg, from:p.from, by:'pin'};
   if(typeof daWoAll === 'function') daWoAll().forEach(function(o){ if(o.kind !== 'feed' || o.status === 'notdone' || o.date > date || (o.tanks || []).indexOf(unit) < 0) return;
     var kg = (o.kgs || {})[unit] !== undefined ? +o.kgs[unit] : +o.kg; if(kg >= 0 && (!best || o.date >= best.from)) best = {kg:kg, from:o.date, by:'order'}; });
+  if(best){ var f0 = best.by === 'pin' && p && p.fish > 0 ? +p.fish : ((typeof daStateEnd === 'function' ? daStateEnd(unit, best.from) : {}) || {}).fish; if(f0 > 0) best.fish = f0; }   // fish when the ration was set
   return best;
 }
+// A ration is a fixed kg: after a harvest, transfer, big loss or restock it no longer fits the tank (review 2026-12-30)
+function daFdMoved(R, fishNow){ return !!(R && R.fish > 0 && fishNow > 0 && Math.abs(fishNow - R.fish) / R.fish > 0.10); }
 function daFdRec(farm, date){ return getTX().filter(function(t){ return t.type === 'feed_day' && !t.deleted && t.farm === farm && t.date === date; })[0] || null; }
 function daFdFill(){
-  var st = window._fs; if(!st || !st.rows) return; var T = daFdT(), miss = [], n = 0;
+  var st = window._fs; if(!st || !st.rows) return; var T = daFdT(), miss = [], moved = [], n = 0;
   st.rows.forEach(function(r){ if(r.i === undefined || !(r.fish > 0)) return; var meals = (r.meals || []).length || 1, first = document.getElementById('fs-' + r.i + '-m0'); if(!first || first.disabled) return;
     var cur = []; for(var k = 0; k < meals; k++){ var e = document.getElementById('fs-' + r.i + '-m' + k); if(e) cur.push(String(e.value).trim()); }
     if(cur.some(function(v){ return /^[xX×✕]$/.test(v); })) return;   // not fed today (X / an order): leave it
     var R = daFsRation(r.unit, st.date); if(!R){ miss.push(r.no ? r.no.label : r.unit); return; }
+    if(daFdMoved(R, r.fish)){ moved.push(r.no ? r.no.label : r.unit); return; }
     var each = R.kg / meals, g = r.gunit === 'g';
     for(var j = 0; j < meals; j++){ var el = document.getElementById('fs-' + r.i + '-m' + j); if(!el) continue;
       el.value = g ? String(Math.round(each * 1000)) : String(+each.toFixed(3)); el.dispatchEvent(new Event('input', {bubbles:true})); }
     n++; });
-  toast(T.filled + (miss.length ? ' · ' + T.none + ' ' + miss.slice(0, 8).join('، ') + (miss.length > 8 ? '…' : '') : ''));
-  return {filled:n, missing:miss};
+  toast(T.filled + (miss.length ? ' · ' + T.none + ' ' + miss.slice(0, 8).join('، ') + (miss.length > 8 ? '…' : '') : '')
+    + (moved.length ? ' · ⚠️ ' + (T.moved || DA_FD_T.ar.moved) + ' ' + moved.slice(0, 8).join('، ') + (moved.length > 8 ? '…' : '') : ''));
+  return {filled:n, missing:miss, moved:moved};
 }
 function daFdChoose(mode){ var st = window._fs; if(!st) return; st.fdMode = mode; if(mode === 'full'){ st.fdReason = ''; daFdFill(); } daFdCard(); }
 function daFdCard(){
@@ -45,7 +50,7 @@ function daFdCard(){
 }
 function daFdPin(){   // supervisors: the amounts now in the sheet become each tank's daily ration from the sheet's day
   var st = window._fs; if(!st || !st.rows) return; var P = daFration(), n = 0;
-  st.rows.forEach(function(r){ if(r.i === undefined) return; var x = daFsRead(r); if(x.mealLocked || x.bad || x.anyX || !(x.kg > 0)) return; P[r.unit] = {kg:+x.kg.toFixed(3), from:st.date}; n++; });
+  st.rows.forEach(function(r){ if(r.i === undefined) return; var x = daFsRead(r); if(x.mealLocked || x.bad || x.anyX || !(x.kg > 0)) return; P[r.unit] = {kg:+x.kg.toFixed(3), from:st.date, fish:r.fish || 0}; n++; });
   if(!n){ toast('⚠️ اكتب الكميات في الشيت الأول'); return; }
   if(!confirm('تثبيت العلف اليومي لـ ' + n + ' تانك من ' + st.date + '؟\nالعمال لما يختاروا "✅ كامل" الشيت هيتملى بالكميات دي.')) return;
   localStorage.setItem(DA_FRATION_KEY, JSON.stringify(P)); toast('📌 اتثبت العلف اليومي لـ ' + n + ' تانك — هيوصل لكل الموبايلات');

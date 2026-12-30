@@ -34,6 +34,16 @@ export default {
     if (!auth.startsWith('Bearer ') || auth.length < 30) return reply({ error: 'sign in required' }, 401, cors);
     const who = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: { apikey: SUPABASE_PUBLIC_KEY, Authorization: auth } });
     if (!who.ok) return reply({ error: 'session expired' }, 401, cors);
+    // Only an active member of an active farm (or the platform owner) may spend the AI quota: anyone can sign up to
+    // Supabase with the public key, so a valid session alone is not enough (review 2026-12-30)
+    const user = await who.json().catch(function () { return {}; });
+    const rpc = function (fn) {
+      return fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SUPABASE_PUBLIC_KEY, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    };
+    const farm = await rpc('my_farm');
+    if (!farm && (await rpc('am_platform_admin')) !== true) return reply({ error: 'no active farm' }, 403, cors);
+    if (overLimit(user.id || auth)) return reply({ error: 'too many requests, try again in a few minutes' }, 429, cors);
 
     let body;
     try { body = await request.json(); } catch (e) { return reply({ error: 'bad request' }, 400, cors); }
@@ -58,6 +68,15 @@ export default {
     return reply({ error: 'AI unavailable: ' + lastErr.slice(0, 200) }, 502, cors);
   }
 };
+
+// Best-effort limit per user, per Worker instance (a Cloudflare rate-limiting rule is the stronger option)
+const LIMIT = 40, WINDOW_MS = 10 * 60 * 1000, HITS = new Map();
+function overLimit(key) {
+  const now = Date.now(), list = (HITS.get(key) || []).filter(function (t) { return now - t < WINDOW_MS; });
+  list.push(now); HITS.set(key, list);
+  if (HITS.size > 5000) HITS.clear();
+  return list.length > LIMIT;
+}
 
 function reply(obj, status, headers) {
   return new Response(JSON.stringify(obj), { status: status, headers: Object.assign({}, headers, { 'Content-Type': 'application/json' }) });
